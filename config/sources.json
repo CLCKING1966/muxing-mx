@@ -72,7 +72,7 @@
     "name": "155资源(25175)",
     "api": "https://155api.com/api.php/provide/vod/",
     "type": "cms",
-    "enabled": true,
+    "enabled": false,
     "createdAt": 1797352538537
   },
   {

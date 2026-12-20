@@ -142,4 +142,33 @@ async function testNetwork() {
   return out;
 }
 
-module.exports = { settings, applyNetwork, smartFetch, githubQuota, testNetwork };
+// 检测 GitHub 最新版本（仓库 CLCKING1966/muxing-mx 的 Release）
+const UPDATE_REPO = 'CLCKING1966/muxing-mx';
+async function checkUpdate() {
+  const local = require('../package.json').version || '';
+  try {
+    const headers = { 'User-Agent': 'MuxingMX', Accept: 'application/vnd.github+json' };
+    const { githubToken } = settings();
+    if (githubToken) headers.Authorization = 'Bearer ' + githubToken;
+    const r = await smartFetch('https://api.github.com/repos/' + UPDATE_REPO + '/releases/latest', { headers, signal: AbortSignal.timeout(10000) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    const latest = String(j.tag_name || '').replace(/^v/i, '');
+    const cmp = (a, b) => {
+      const pa = String(a || '').split('.').map(Number), pb = String(b || '').split('.').map(Number);
+      for (let i = 0; i < 3; i++) { const x = pa[i] || 0, y = pb[i] || 0; if (x !== y) return x > y ? 1 : -1; }
+      return 0;
+    };
+    const assets = (j.assets || []).map(a => ({ name: a.name, size: a.size, url: a.browser_download_url }));
+    return {
+      ok: true, local, latest, hasUpdate: cmp(latest, local) > 0,
+      publishedAt: j.published_at || '', notes: String(j.body || '').slice(0, 2000),
+      pageUrl: 'https://github.com/' + UPDATE_REPO + '/releases/latest',
+      assets
+    };
+  } catch (e) {
+    return { ok: false, local, error: (e && e.message) || String(e), pageUrl: 'https://github.com/' + UPDATE_REPO + '/releases' };
+  }
+}
+
+module.exports = { settings, applyNetwork, smartFetch, githubQuota, testNetwork, checkUpdate, UPDATE_REPO };

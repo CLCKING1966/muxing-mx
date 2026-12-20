@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0d12">
 <title>幕星 MX</title>
-<link rel="icon" type="image/png" href="/icon-256.png?v=0.6.9">
-<link rel="apple-touch-icon" href="/icon-256.png?v=0.6.9">
-<link rel="stylesheet" href="/styles.css?v=0.6.9">
+<link rel="icon" type="image/png" href="/icon-256.png?v=0.7.0">
+<link rel="apple-touch-icon" href="/icon-256.png?v=0.7.0">
+<link rel="stylesheet" href="/styles.css?v=0.7.0">
 </head>
 <body>
 
@@ -458,6 +458,11 @@
         <svg viewBox="0 0 24 24" width="20" height="20"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
       <div class="disc-head-title" id="discHeadTitle">正在播放</div>
+      <div class="disc-font-ctl" title="调节歌词字号">
+        <button type="button" class="dfc-btn" id="discFontMinus" title="缩小歌词字号">A-</button>
+        <span class="dfc-val" id="discFontVal">18</span>
+        <button type="button" class="dfc-btn" id="discFontPlus" title="放大歌词字号">A+</button>
+      </div>
       <button class="mini-btn ghost" id="discStyleBtn" title="切换专辑封面样式">切换封面样式</button>
     </div>
     <div class="disc-main">
@@ -467,7 +472,7 @@
             <div class="disc-grooves"></div>
             <div class="disc-label"><img id="discCoverImg" src="" alt="" onerror="this.style.display='none'"></div>
           </div>
-          <img class="disc-arm" id="discArm" src="/theme/disc-arm.png?v=0.6.9" alt="">
+          <img class="disc-arm" id="discArm" src="/theme/disc-arm.png?v=0.7.0" alt="">
         </div>
         <div class="disc-track-meta">
           <div class="disc-meta-line"><b>歌曲名：</b><span id="discMetaName">—</span></div>
@@ -691,6 +696,7 @@
         <button type="button" class="set-tab" data-tab="download">下载设置</button>
         <button type="button" class="set-tab" data-tab="network">网络</button>
         <button type="button" class="set-tab" data-tab="logs">运行日志</button>
+        <button type="button" class="set-tab" data-tab="update">检测更新</button>
         <button type="button" class="set-tab" data-tab="about">关于</button>
       </nav>
       <div class="settings-panels">
@@ -749,11 +755,11 @@
           <div class="set-group-title">软件图标风格</div>
           <div class="icon-style-cards">
             <button type="button" class="icon-style-card active" data-iconstyle="default"><img src="/icon-256.png" alt=""><b>标准版</b><small>渐变底 · 白字</small></button>
-            <button type="button" class="icon-style-card" data-iconstyle="frost"><img src="/icon-frost.png?v=0.6.9" alt=""><b>毛玻璃</b><small>渐变底 · 磨砂字</small></button>
-            <button type="button" class="icon-style-card" data-iconstyle="liquid"><img src="/icon-liquid.png?v=0.6.9" alt=""><b>液态玻璃</b><small>渐变底 · 折射字</small></button>
-            <button type="button" class="icon-style-card" data-iconstyle="black"><img src="/icon-black.png?v=0.6.9" alt=""><b>纯黑标准</b><small>纯黑底 · 白字</small></button>
-            <button type="button" class="icon-style-card" data-iconstyle="black-frost"><img src="/icon-black-frost.png?v=0.6.9" alt=""><b>纯黑毛玻璃</b><small>纯黑底 · 磨砂字</small></button>
-            <button type="button" class="icon-style-card" data-iconstyle="black-liquid"><img src="/icon-black-liquid.png?v=0.6.9" alt=""><b>纯黑液态玻璃</b><small>纯黑底 · 折射字</small></button>
+            <button type="button" class="icon-style-card" data-iconstyle="frost"><img src="/icon-frost.png?v=0.7.0" alt=""><b>毛玻璃</b><small>渐变底 · 磨砂字</small></button>
+            <button type="button" class="icon-style-card" data-iconstyle="liquid"><img src="/icon-liquid.png?v=0.7.0" alt=""><b>液态玻璃</b><small>渐变底 · 折射字</small></button>
+            <button type="button" class="icon-style-card" data-iconstyle="black"><img src="/icon-black.png?v=0.7.0" alt=""><b>纯黑标准</b><small>纯黑底 · 白字</small></button>
+            <button type="button" class="icon-style-card" data-iconstyle="black-frost"><img src="/icon-black-frost.png?v=0.7.0" alt=""><b>纯黑毛玻璃</b><small>纯黑底 · 磨砂字</small></button>
+            <button type="button" class="icon-style-card" data-iconstyle="black-liquid"><img src="/icon-black-liquid.png?v=0.7.0" alt=""><b>纯黑液态玻璃</b><small>纯黑底 · 折射字</small></button>
           </div>
           <div class="set-group-title">界面</div>
           <label class="set-row win-only"><span><b>窗口按钮样式</b><small>右上角关闭 / 最小化 / 最大化：Mac 红绿灯、Windows 原生按钮，或两者都显示。随时可切换</small></span><select class="music-quality-sel" id="setWindowButtons"><option value="win">Windows 原生</option><option value="mac">Mac 红绿灯</option><option value="both">两者都要</option></select></label>
@@ -772,6 +778,7 @@
           <label class="set-row"><span><b>主题辅助色</b><small>渐变第二色与高光，留空自动跟随主题色</small></span><input type="color" class="set-color" id="setThemeAccent2" value="#ffb347"></label>
           <label class="set-row"><span><b>文字颜色</b><small>标题与正文的主文字色，留空恢复主题默认</small></span><input type="color" class="set-color" id="setThemeText" value="#eef0f6"></label>
           <label class="set-row"><span><b>歌词高亮颜色</b><small>底栏正在播放的歌词与唱片页当前行，独立于主题色，改完立即生效</small></span><input type="color" class="set-color" id="setLyricColor" value="#ff6a3d"></label>
+          <label class="set-row col"><span><b>歌词字号 <em id="valLyricSize">18px</em></b><small>唱片页歌词大小，14~60px 自由调节，改完立即生效；底栏单行歌词不受影响</small></span><input type="range" id="setLyricSize" min="14" max="60" step="1" value="18"></label>
           <div class="set-inline" style="margin:6px 0 10px"><button type="button" class="mini-btn ghost" id="themeColorReset">恢复主题默认色</button></div>
           <label class="set-row"><span><b>筛选选中颜色</b><small>「发现」页分类筛选里选中标签的颜色，默认海蓝色，可自己调</small></span><input type="color" class="set-color" id="setFilterColor" value="#2f8cff"></label>
           <label class="set-row"><span><b>液态玻璃特效</b><small>毛玻璃 + 流动光斑 + 高光描边（可随时开关）</small></span><input type="checkbox" class="switch" id="setLiquid"></label>
@@ -957,21 +964,47 @@
           <div class="log-path" id="logPath">日志文件：data/logs/app.log</div>
           <div class="log-list" id="logList"><div class="mk-empty">正在读取日志…</div></div>
         </div>
+
+        <div class="settings-panel" data-panel="update">
+          <div class="mk-head"><div><div class="mk-title">检测更新</div><div class="mk-sub">从 GitHub 检查是否有新版本（Release），一键查看更新说明与下载地址</div></div></div>
+          <div class="upd-card">
+            <div class="upd-row"><span>当前版本</span><b id="updLocal">v0.7.0</b></div>
+            <div class="upd-row"><span>最新版本</span><b id="updLatest">—（点下方按钮检测）</b></div>
+            <div class="upd-row"><span>项目地址</span><a href="https://github.com/CLCKING1966/muxing-mx" target="_blank" rel="noopener" class="about-feedback">github.com/CLCKING1966/muxing-mx ↗</a></div>
+            <div class="upd-row"><span>网络状态</span><span id="updStatus" style="color:var(--muted)">未检测</span></div>
+          </div>
+          <div class="upd-actions">
+            <button type="button" class="mini-btn primary" id="updCheckBtn">检测更新</button>
+            <a class="mini-btn ghost upd-link-btn" href="https://github.com/CLCKING1966/muxing-mx/releases" target="_blank" rel="noopener">打开 Release 页面</a>
+          </div>
+          <div class="upd-result" id="updResult" hidden></div>
+          <p class="set-note" style="margin-top:12px">检测走 GitHub API（可在「网络」里配置加速源 / Token 提升成功率）。检测到新版本只提示，不自动下载安装——请到 Release 页面手动下载 exe / fpk。</p>
+        </div>
+
         <div class="settings-panel" data-panel="about">
           <div class="about-top">
             <span class="about-logo"><img id="aboutLogo" src="/icon-256.png" alt=""></span>
             <div><b>幕星 MX</b><small>把片源，收进一个港湾</small></div>
-            <span class="about-ver" id="aboutVer">v0.6.9</span>
+            <span class="about-ver" id="aboutVer">v0.7.0</span>
           </div>
-          <div class="about-kv"><span>软件版本</span><b id="aboutVerKv">v0.6.9</b></div>
+          <div class="about-kv"><span>软件版本</span><b id="aboutVerKv">v0.7.0</b></div>
           <div class="about-kv"><span>上次更新</span><b id="aboutUpdated">2026-12-18</b></div>
           <div class="about-kv"><span>音乐数据</span><b>来自 星海音乐 · LX Music</b></div>
+          <div class="about-kv"><span>项目地址</span><b><a href="https://github.com/CLCKING1966/muxing-mx" target="_blank" rel="noopener" class="about-feedback">GitHub · CLCKING1966/muxing-mx ↗</a></b></div>
           <div class="about-author">
-            <img class="about-avatar" src="/author-avatar.jpg?v=0.6.9" alt="作者头像">
+            <img class="about-avatar" src="/author-avatar.jpg?v=0.7.0" alt="作者头像">
             <div class="about-author-info">
               <span class="about-author-name"><a href="https://space.bilibili.com/3493080021863131" target="_blank" rel="noopener">@我真卜是萝莉控</a></span>
               <span class="about-author-sub"><a href="https://message.bilibili.com/#/whisper/mid3493080021863131" target="_blank" rel="noopener" class="about-feedback">问题反馈 · B站私信 ↗</a></span>
             </div>
+          </div>
+          <div class="about-qq" id="aboutQQCard" title="点击复制群号">
+            <span class="about-qq-ico about-qq-ico-square"><img src="/icon-black-liquid.png?v=0.7.0" alt="幕星-MX 群头像"></span>
+            <div class="about-qq-info">
+              <b>幕星-MX · 官方QQ群</b>
+              <span class="about-qq-num">群号：<code>1141113811</code></span>
+            </div>
+            <button type="button" class="mini-btn primary about-qq-copy" id="aboutQQCopy">复制群号</button>
           </div>
         </div>
 
@@ -1059,6 +1092,6 @@
 </div>
 
 <script src="/vendor/hls.min.js"></script>
-<script src="/app.js?v=0.6.9"></script>
+<script src="/app.js?v=0.7.0"></script>
 </body>
 </html>

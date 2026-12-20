@@ -295,6 +295,12 @@ html[data-theme="eva"] .chip { border-radius: 0; clip-path: polygon(6px 0, 100% 
   background: transparent; color: var(--text-2); font-size: 12.5px; transition: all .18s;
 }
 .hero-tags .tag:hover { border-style: solid; border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+/* 搜索历史标签：右侧可删除小叉（仅用户搜索历史有，默认热词无） */
+.hero-tags .tag-wrap { display: inline-flex; align-items: center; position: relative; }
+.hero-tags .tag-rm { position: absolute; right: -5px; top: -6px; width: 15px; height: 15px; border-radius: 50%; border: 1px solid var(--border-strong); background: var(--panel-2); color: var(--muted); font-size: 11px; line-height: 1; cursor: pointer; padding: 0; display: grid; place-items: center; opacity: 0; transition: opacity .15s; }
+.hero-tags .tag-wrap:hover .tag-rm { opacity: 1; }
+.hero-tags .tag-rm:hover { color: var(--accent); border-color: var(--accent); }
+@media (hover: none) { .hero-tags .tag-rm { opacity: .75; } }
 .hero-features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; max-width: 620px; }
 .feat {
   display: flex; flex-direction: column; gap: 5px; padding: 14px 14px 13px;
@@ -860,10 +866,10 @@ html[data-theme="eva"] .music-player { border-radius: 0; border-color: var(--acc
 .mini-dock-name { font-size: 13px; font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mini-dock-sub { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mini-dock-play {
-  width: 34px; height: 34px; flex: 0 0 auto; border-radius: 999px; border: 1px solid var(--border-strong);
-  background: var(--accent); color: #fff; display: grid; place-items: center; cursor: pointer; padding: 0;
+  width: 34px; height: 34px; flex: 0 0 auto; border-radius: 999px; border: 1.5px solid var(--accent);
+  background: transparent; color: var(--accent); display: grid; place-items: center; cursor: pointer; padding: 0;
 }
-.mini-dock-play:hover { filter: brightness(1.1); }
+.mini-dock-play:hover { background: var(--accent-soft); }
 .mini-dock-progress { flex: 1 1 auto; min-width: 40px; display: flex; align-items: center; }
 .mini-dock-seek { width: 100%; cursor: pointer; }
 .mini-dock-time { flex: 0 0 auto; font-size: 11.5px; color: var(--text-2); font-variant-numeric: tabular-nums; min-width: 38px; text-align: right; }
@@ -2644,7 +2650,7 @@ html[data-theme="eva"] .ps-title::before { background: var(--accent); box-shadow
 .mp-cover { padding: 0; cursor: pointer; transition: transform .2s var(--ease), box-shadow .2s var(--ease); }
 .mp-cover:hover { transform: scale(1.06); box-shadow: 0 0 0 2px var(--accent-soft); }
 .mp-ctl { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
-.mp-play { width: 30px; height: 30px; flex-shrink: 0; display: grid; place-items: center; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--panel-2); color: var(--accent); cursor: pointer; transition: all .15s var(--ease); }
+.mp-play { width: 30px; height: 30px; flex-shrink: 0; display: grid; place-items: center; border: 1.5px solid var(--accent); border-radius: 999px; background: transparent; color: var(--accent); cursor: pointer; transition: all .15s var(--ease); }
 .mp-play:hover { background: var(--accent-soft); }
 .mp-seek, .disc-seek {
   appearance: none; -webkit-appearance: none; height: 4px; border-radius: 999px;
@@ -2705,7 +2711,7 @@ html[data-theme="eva"] .win-dots { border-radius: 4px; border-color: rgba(156,25
 /* ========== 网易云风格唱片 / 专辑播放页 ========== */
 #discModal { padding: 20px; }
 .disc-box {
-  position: relative; width: min(1600px, 96vw); height: min(94vh, 1200px);
+  position: relative; z-index: 2; width: min(1600px, 96vw); height: min(94vh, 1200px);
   display: flex; flex-direction: column; overflow: hidden;
   background: var(--panel); border: 1px solid var(--border-strong); border-radius: 22px; box-shadow: var(--shadow);
   transform: translateY(16px) scale(.98); opacity: 0; transition: all .3s var(--ease);
@@ -2720,11 +2726,44 @@ html[data-theme="eva"] .win-dots { border-radius: 4px; border-color: rgba(156,25
 .disc-box > * { position: relative; z-index: 1; }
 html[data-theme="light"] .disc-box::before { opacity: .05; }
 html[data-theme="eva"] .disc-box::before { opacity: .07; }
-html.liquid .disc-box { background: linear-gradient(160deg, rgba(30,34,52,.72), rgba(12,15,24,.62)); backdrop-filter: blur(16px) saturate(190%); -webkit-backdrop-filter: blur(16px) saturate(190%); border-color: rgba(255,255,255,.22); }
+html.liquid .disc-box { background: linear-gradient(160deg, rgba(30,34,52,.72), rgba(12,15,24,.62)); backdrop-filter: blur(16px) saturate(190%); -webkit-backdrop-filter: blur(16px) saturate(190%); border-color: rgba(255,255,255,.22); box-shadow: 0 0 0 1px rgba(255,255,255,.08) inset, 0 18px 60px rgba(0,0,0,.5), 0 0 30px var(--accent-soft); }
+/* 唱片页内部流动光斑：modal 盖住页面背景，需自带一层才能看到液态玻璃质感 */
+html.liquid .disc-box::after {
+  content: ''; position: absolute; inset: -18%; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(38% 30% at 18% 22%, rgba(124,92,255,.30), transparent 70%),
+    radial-gradient(34% 26% at 84% 16%, rgba(56,189,248,.22), transparent 70%),
+    radial-gradient(36% 30% at 74% 84%, var(--accent-soft), transparent 70%),
+    radial-gradient(30% 24% at 28% 82%, rgba(61,220,151,.16), transparent 70%);
+  filter: blur(56px) saturate(1.2);
+  animation: liquidDrift 24s ease-in-out infinite alternate;
+  will-change: transform;
+}
+html.no-anim.liquid .disc-box::after, html.perf-lite.liquid .disc-box::after { animation: none; }
+html[data-theme="light"].liquid .disc-box::after { opacity: .5; }
+html[data-theme="eva"].liquid .disc-box::after {
+  background:
+    radial-gradient(38% 30% at 18% 22%, rgba(177,76,255,.38), transparent 70%),
+    radial-gradient(34% 26% at 84% 18%, rgba(156,255,46,.24), transparent 70%),
+    radial-gradient(36% 30% at 68% 84%, rgba(255,77,46,.24), transparent 70%);
+}
 html[data-theme="light"].liquid .disc-box { background: rgba(255,255,255,.72); }
 html[data-theme="eva"] .disc-box, html[data-theme="eva"].liquid .disc-box { border-radius: 0; border-color: var(--accent); background: linear-gradient(150deg, rgba(156,255,46,.08), rgba(15,8,30,.9) 55%, rgba(20,10,38,.94)); }
 .disc-head { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 12px 20px; border-bottom: 1px solid var(--border); }
 .disc-head-title { flex: 1; font-size: 14px; font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 唱片页头部：歌词字号快捷调节（与"切换封面样式"按钮同尺寸同风格，32px高/12.5px字） */
+.disc-font-ctl { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 2px; height: 32px; padding: 0 8px; border-radius: 9px; border: 1px solid var(--border-strong); background: var(--panel-2); box-sizing: border-box; }
+.dfc-btn { min-width: 30px; height: 100%; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; color: var(--accent); font-size: 12.5px; font-weight: 700; cursor: pointer; transition: background .15s; font-family: inherit; }
+.dfc-btn:hover { background: var(--accent-soft); }
+.dfc-val { min-width: 26px; text-align: center; font-family: var(--font-mono); font-size: 12.5px; color: var(--text); font-variant-numeric: tabular-nums; }
+/* 液态玻璃：与 mini-btn 一致的胶囊圆角 */
+html.liquid .disc-font-ctl { border-radius: 999px; }
+html.liquid .dfc-btn { border-radius: 999px; }
+/* EVA：方角 */
+html[data-theme="eva"] .disc-font-ctl { border-radius: 0; clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
+html[data-theme="eva"] .dfc-btn { border-radius: 0; }
+/* 手机端：保持与切换按钮同高(32px)，仅略收窄 */
+@media (max-width: 520px) { .disc-font-ctl { height: 32px; padding: 0 5px; } .dfc-btn { min-width: 26px; padding: 0 4px; font-size: 12px; } .dfc-val { min-width: 22px; font-size: 12px; } }
 .disc-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 44% 56%; grid-template-rows: minmax(0, 1fr); }
 .disc-visual { --disc-size: min(300px, 78%); position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; min-width: 0; min-height: 0; padding: 24px; }
 /* 唱片下方的歌曲信息（歌曲名 / 艺术家 / 专辑名） */
@@ -2746,8 +2785,12 @@ html[data-theme="eva"] .disc-box, html[data-theme="eva"].liquid .disc-box { bord
 :fullscreen .disc-lyric, .web-full .disc-lyric, html.disc-fs .disc-lyric { max-height: 100%; overflow-y: auto; }
 .disc-lyric .lyric-line { overflow-wrap: anywhere; word-break: break-word; }
 /* 歌词加亮收紧：原来 opacity .65 + muted 太暗、行距过大一屏才4行 */
-.disc-lyric .lyric-line { font-size: 14px; line-height: 1.85; color: var(--text-2); transition: color .3s, transform .3s, opacity .3s; opacity: .9; }
-.disc-lyric .lyric-line.active { color: var(--lyric-color); font-weight: 700; font-size: 16px; opacity: 1; transform: scale(1.04); text-shadow: 0 0 20px var(--accent-soft); }
+/* 歌词字号由用户在 设置→外观→歌词字号 自行调节（--lyric-size，默认18px）；当前行按比例放大 */
+.disc-lyric .lyric-line { font-size: var(--lyric-size, 18px); line-height: 1.9; color: var(--text-2); transition: color .3s, transform .3s, opacity .3s; opacity: .9; }
+.disc-lyric .lyric-line.active { color: var(--lyric-color); font-weight: 700; font-size: calc(var(--lyric-size, 18px) + 4px); opacity: 1; transform: scale(1.04); text-shadow: 0 0 20px var(--accent-soft); }
+/* 底栏单行歌词不跟随大字号，避免溢出（单独固定尺寸） */
+.mp-lyric-cur { font-size: 13px; }
+.mp-lyric-next { font-size: 11px; }
 
 /* 黑胶唱片模式 */
 /* 唱片+唱针作为一个整体模型：platter 不旋转，尺寸随内部圆盘自适应 */
@@ -3382,6 +3425,38 @@ html.perf-lite .hero-tags .hero-tag { backdrop-filter: none !important; -webkit-
 /* 关于页：问题反馈（B站私信）链接 */
 .about-feedback { color: var(--accent) !important; font-weight: 700; text-decoration: none; }
 .about-feedback:hover { text-decoration: underline; }
+/* 检测更新面板 */
+.upd-card { border: 1px solid var(--border); border-radius: 16px; background: var(--panel-2); padding: 6px 16px; margin: 12px 0; }
+.upd-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.upd-row:last-child { border-bottom: 0; }
+.upd-row > span:first-child { color: var(--muted); flex-shrink: 0; }
+.upd-row b { color: var(--text); font-family: var(--font-mono); }
+.upd-row a { font-size: 12.5px; word-break: break-all; text-align: right; }
+.upd-actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0; align-items: center; }
+.upd-actions .upd-link-btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; height: 32px; line-height: 1; box-sizing: border-box; }
+.upd-actions .mini-btn { display: inline-flex; align-items: center; justify-content: center; }
+/* 强制正体：杜绝字体被渲染成斜体/伪斜（先生反馈字体歪） */
+.upd-actions .mini-btn, .upd-actions .upd-link-btn { font-style: normal !important; font-weight: 600; font-synthesis: none; -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.upd-result { margin-top: 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel-2); padding: 14px 16px; font-size: 13px; line-height: 1.7; }
+.upd-result.has-new { border-color: var(--accent); box-shadow: 0 0 18px var(--accent-soft); }
+.upd-result .upd-badge { display: inline-block; padding: 2px 10px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 12px; margin-right: 8px; }
+.upd-result .upd-assets { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
+.upd-result .upd-assets a { font-size: 12px; padding: 4px 10px; border: 1px solid var(--border-strong); border-radius: 8px; text-decoration: none; color: var(--accent); }
+.upd-notes { margin-top: 10px; max-height: 200px; overflow-y: auto; color: var(--text-2); white-space: pre-wrap; font-size: 12px; background: var(--panel); border-radius: 8px; padding: 10px; }
+/* 关于页：官方QQ群卡片 */
+.about-qq { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--border); background: var(--panel-2); cursor: pointer; transition: border-color .18s, box-shadow .18s; }
+.about-qq:hover { border-color: var(--accent); box-shadow: 0 0 18px var(--accent-soft); }
+.about-qq-ico { width: 46px; height: 46px; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%; background: var(--accent-soft); border: 2px solid var(--accent); overflow: hidden; box-shadow: 0 3px 12px var(--accent-soft); }
+.about-qq-ico img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+.about-qq-ico-square { border-radius: 12px; background: #000; border-color: var(--border-strong); }
+.about-qq-ico-square img { border-radius: 9px; object-fit: cover; }
+.about-qq-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.about-qq-info b { font-size: 14px; color: var(--text); }
+.about-qq-num { font-size: 12px; color: var(--muted); }
+.about-qq-num code { font-family: var(--font-mono); color: var(--accent); font-size: 13px; font-weight: 700; letter-spacing: .04em; }
+.about-qq-copy { flex-shrink: 0; }
+html[data-theme="eva"] .about-qq { border-radius: 0; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%); }
+@media (max-width: 520px) { .about-qq-copy { padding: 6px 9px; font-size: 11px; } .about-qq-ico { width: 38px; height: 38px; } }
 
 /* ========== 导入档案弹窗（精修版：真正有容器/步骤/文件选择区） ========== */
 .vault-modal {

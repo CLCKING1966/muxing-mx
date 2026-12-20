@@ -6,7 +6,7 @@
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
   const enc = encodeURIComponent;
 
-  const DEFAULT_PREFS = { compact: false, noAnim: false, liquidGlass: true, iconStyle: 'default', filterColor: '#2f8cff', themeAccent: '', themeAccent2: '', themeText: '', lyricColor: '', closeAction: 'tray', perf: 'auto', autoUpdate: true, hwAccel: true, autoplay: true, resume: true, rememberVol: true, autoSwitchSource: true, autoSwitchScope: 'all', windowButtons: 'win', macWindowDots: false, visualBarWidth: 16, visualOpacity: 30, visualMotion: 'spectrum', skipIntroOn: false, skipIntroSec: 90, hotkeysOn: true, fadeMs: 0, eqOn: false, eqGains: [0,0,0,0,0,0,0,0,0,0], danmakuOn: true, danmakuApi: '', danmakuOpacity: 90, danmakuSize: 25, danmakuSpeed: 100, danmakuArea: 100, danmakuStroke: 'stroke', danmakuAntiBlock: true, danmakuFilter: 'all', danmakuBlock: '', customTheme: { accent: '#7c5cff', accent2: '#22d3ee', base: 'dark', bgImg: '', heroImg: '', bgSize: 100, heroSize: 100, bgPos: 'center', heroPos: 'center' } };
+  const DEFAULT_PREFS = { compact: false, noAnim: false, liquidGlass: true, iconStyle: 'default', filterColor: '#2f8cff', themeAccent: '', themeAccent2: '', themeText: '', lyricColor: '', lyricSize: 18, closeAction: 'tray', perf: 'auto', autoUpdate: true, hwAccel: true, autoplay: true, resume: true, rememberVol: true, autoSwitchSource: true, autoSwitchScope: 'all', windowButtons: 'win', macWindowDots: false, visualBarWidth: 16, visualOpacity: 30, visualMotion: 'spectrum', skipIntroOn: false, skipIntroSec: 90, hotkeysOn: true, fadeMs: 0, eqOn: false, eqGains: [0,0,0,0,0,0,0,0,0,0], danmakuOn: true, danmakuApi: '', danmakuOpacity: 90, danmakuSize: 25, danmakuSpeed: 100, danmakuArea: 100, danmakuStroke: 'stroke', danmakuAntiBlock: true, danmakuFilter: 'all', danmakuBlock: '', customTheme: { accent: '#7c5cff', accent2: '#22d3ee', base: 'dark', bgImg: '', heroImg: '', bgSize: 100, heroSize: 100, bgPos: 'center', heroPos: 'center' } };
   function loadPrefs() {
     try {
       const p = { ...DEFAULT_PREFS, ...(JSON.parse(localStorage.getItem('vh-prefs') || '{}') || {}) };
@@ -50,6 +50,9 @@
       ? p.lyricColor
       : (root.style.getPropertyValue('--accent') || getComputedStyle(root).getPropertyValue('--accent').trim() || '#ff6a3d');
     root.style.setProperty('--lyric-color', lyricEl.trim());
+    // 歌词字号：用户可调（14~60px），默认18px
+    const ls = Math.max(14, Math.min(60, Number(p.lyricSize) || 18));
+    root.style.setProperty('--lyric-size', ls + 'px');
     if (/^#[0-9a-fA-F]{6}$/.test(p.themeText || '')) {
       root.style.setProperty('--text', p.themeText);
       root.style.setProperty('--text-2', hexToRgba(p.themeText, 0.78));
@@ -424,8 +427,10 @@
   }
   function renderHeroTags() {
     const h = getHistory();
+    const userTags = [...new Set(h)].slice(0, 10);
     const tags = [...new Set([...h, ...DEFAULT_TAGS])].slice(0, 10);
-    $('#heroTags').innerHTML = tags.map(t => `<button class="tag" data-wd="${escAttr(t)}">${esc(t)}</button>`).join('');
+    const isUser = t => userTags.includes(t);
+    $('#heroTags').innerHTML = tags.map(t => `<span class="tag-wrap"><button class="tag" data-wd="${escAttr(t)}">${esc(t)}</button>${isUser(t) ? `<button class="tag-rm" data-rmwd="${escAttr(t)}" title="删除这条搜索历史" aria-label="删除">×</button>` : ''}</span>`).join('');
   }
 
   /* ---------------- 详情 ---------------- */
@@ -629,7 +634,8 @@
     try { video.volume = getSavedVolume(); } catch {}
     const token = ++state.playToken;
     const refQ = ref ? '&ref=' + enc(ref) : '';
-    const looksLikeFile = /\.(mp4|mkv|webm|mov|flv|avi|m4v)(\?|#|$)/i.test(mediaUrl);
+    // 本地下载库文件走 /api/library/stream?file=...，不是远程 m3u8，必须原生直播
+    const looksLikeFile = /\/api\/library\/stream\?/i.test(mediaUrl) || /\.(mp4|mkv|webm|mov|flv|avi|m4v|ts)(\?|#|$)/i.test(mediaUrl);
     const hlsUrl = '/api/proxy/hls?url=' + enc(mediaUrl) + refQ;
     const streamUrl = '/api/proxy/stream?url=' + enc(mediaUrl) + refQ;
     let fellBack = false;
@@ -826,7 +832,8 @@
     return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
   }
   function biliSetPlayIcon(playing) {
-    const d = playing ? 'M7 5h4v14H7zM13 5h4v14h-4z' : 'M8 5v14l11-7z';
+    // 图标几何居中：播放三角重心落在viewBox中心，暂停两根等宽对称竖条，避免视觉歪斜
+    const d = playing ? 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z' : 'M8 5v14l11-7z';
     ['#biliPlayIcon', '#biliBigIcon'].forEach(sel => { const el = $(sel); if (el) el.setAttribute('d', d); });
   }
   function biliUpdateProgress() {
@@ -1990,6 +1997,16 @@
     if (/^(.+?\s+-\s+.+)$/.test(t) && !/[，。！？]/.test(t)) return true;
     return false;
   }
+  // 把歌词行渲染到底栏 + 唱片页（在线歌词与本地歌词共用）
+  function renderLyricLines(lines) {
+    const body = $('#lyricBody'), disc = $('#discLyricBody');
+    if (!body) return;
+    const rowHtml = lines.map((l, i) => `<div class="lyric-line" data-i="${i}">${esc(l.text)}</div>`).join('');
+    body.innerHTML = rowHtml;
+    if (disc) disc.innerHTML = rowHtml;
+    state.music.lyric = { lines, els: [...body.querySelectorAll('.lyric-line')], discEls: disc ? [...disc.querySelectorAll('.lyric-line')] : [], idx: -1 };
+    syncLyric(true);
+  }
   async function loadLyric(track) {
     const body = $('#lyricBody'); if (!body) return;
     // 切歌竞态：每次请求带序号，只有最后一次请求能写入，防止旧歌歌词串到新歌
@@ -2016,11 +2033,7 @@
         mpLyricText('♪ 暂无歌词', '');
         return;
       }
-      const rowHtml = lines.map((l, i) => `<div class="lyric-line" data-i="${i}">${esc(l.text)}</div>`).join('');
-      body.innerHTML = rowHtml;
-      if (disc) disc.innerHTML = rowHtml;
-      state.music.lyric = { lines, els: [...body.querySelectorAll('.lyric-line')], discEls: disc ? [...disc.querySelectorAll('.lyric-line')] : [], idx: -1 };
-      syncLyric(true);
+      renderLyricLines(lines);
     } catch (e) {
       if (!live()) return;
       body.innerHTML = `<div class="lx-empty">获取歌词失败：${esc(e.message)}</div>`;
@@ -2263,8 +2276,8 @@
     if (cover) cover.innerHTML = track.pic
       ? `<img src="${esc(proxyImg(track.pic))}" alt="">`
       : '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M9 18V6l10-2v12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="7" cy="18" r="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17" cy="16" r="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
-    // 非音乐栏目显示浮动条
-    const showDock = state.mode !== 'music' && !!state.music.playingTrack;
+    // 先生规则：只有「音乐/下载库」用底部条，其它栏位显示左下角 mini-dock
+    const showDock = !['music', 'library'].includes(state.mode) && !!state.music.playingTrack;
     dock.hidden = !showDock;
     document.body.classList.toggle('md-active', showDock);
     updatePlayerFloat();
@@ -2284,7 +2297,8 @@
     // 左下角浮动条：显示剩余时长（-M:SS），更直观
     set('miniDockTime', el => el.textContent = dur ? '-' + fmtTime(Math.max(0, dur - t)) : fmtTime(t));
     const playing = !a.paused && !a.ended && !!a.src;
-    const d = playing ? 'M7 5h4v14H7zM13 5h4v14h-4z' : 'M8 5v14l11-7z';
+    // 图标几何居中：播放三角重心落在viewBox中心，暂停两根等宽对称竖条，避免视觉歪斜
+    const d = playing ? 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z' : 'M8 5v14l11-7z';
     set('mpPlayIcon', el => el.setAttribute('d', d));
     set('discPlayIcon', el => el.setAttribute('d', d));
     set('miniDockPlayIcon', el => el.setAttribute('d', d));
@@ -2884,6 +2898,19 @@
       if (vis) vis.className = 'disc-visual mode-' + next + (vis.classList.contains('paused') ? ' paused' : '') + (vis.classList.contains('switching') ? ' switching' : '');
       toast({ vinyl: '已切换为旋转黑胶唱片', square: '已切换为方形专辑封面', round: '已切换为圆形专辑封面' }[next]);
     });
+    // 唱片页头部：歌词字号快捷调节（与设置→外观滑块同步）
+    const applyLyricSize = (n) => {
+      const v = Math.max(14, Math.min(60, Number(n) || 18));
+      state.prefs.lyricSize = v;
+      document.documentElement.style.setProperty('--lyric-size', v + 'px');
+      savePrefs();
+      const set = (id, val) => { const el = $(id); if (el) el.textContent = val; };
+      set('#discFontVal', String(v)); set('#valLyricSize', v + 'px');
+      const sl = $('#setLyricSize'); if (sl) sl.value = v;
+    };
+    $('#discFontMinus')?.addEventListener('click', () => applyLyricSize((state.prefs.lyricSize ?? 18) - 2));
+    $('#discFontPlus')?.addEventListener('click', () => applyLyricSize((state.prefs.lyricSize ?? 18) + 2));
+    { const v = $('#discFontVal'); if (v) v.textContent = String(state.prefs.lyricSize ?? 18); }
     $('#discLrc')?.addEventListener('click', () => switchDiscTab('lyric'));
     // 逐字歌词 / Apple 歌词：唱片页直接切换，即时生效
     $('#discKaraoke')?.addEventListener('click', () => {
@@ -3295,6 +3322,8 @@
     set('#valDmSize', (p.danmakuSize || 25) + 'px');
     set('#valDmSpeed', ((p.danmakuSpeed || 100) / 100).toFixed(1) + 'x');
     set('#valDmArea', (p.danmakuArea ?? 100) + '%');
+    set('#valLyricSize', (p.lyricSize ?? 18) + 'px');
+    set('#discFontVal', String(p.lyricSize ?? 18));
   }
 
   function loadPrefsUI() {
@@ -3357,6 +3386,7 @@
     const ta2 = $('#setThemeAccent2'); if (ta2) ta2.value = /^#[0-9a-fA-F]{6}$/.test(p.themeAccent2 || '') ? p.themeAccent2 : toHexColor(getComputedStyle(document.documentElement).getPropertyValue('--accent-2').trim() || curAccent());
     const tt = $('#setThemeText'); if (tt) tt.value = /^#[0-9a-fA-F]{6}$/.test(p.themeText || '') ? p.themeText : toHexColor(getComputedStyle(document.documentElement).getPropertyValue('--text').trim() || '#eef0f6');
     const lc = $('#setLyricColor'); if (lc) lc.value = /^#[0-9a-fA-F]{6}$/.test(p.lyricColor || '') ? p.lyricColor : toHexColor(getComputedStyle(document.documentElement).getPropertyValue('--lyric-color').trim() || curAccent());
+    setVal('#setLyricSize', p.lyricSize ?? 18); { const v = $('#valLyricSize'); if (v) v.textContent = (p.lyricSize ?? 18) + 'px'; }
     const ps = $('#setPerf'); if (ps) ps.value = p.perf || 'auto';
     const au2 = $('#setAutoUpdate'); if (au2) au2.checked = p.autoUpdate !== false;
     const hw2 = $('#setHwAccel'); if (hw2) hw2.checked = p.hwAccel !== false;
@@ -3532,6 +3562,7 @@
     });
     const rng = (id, key) => { const el = $(id); if (el) el.addEventListener('input', () => { p[key] = Number(el.value); updateDmLabels(); savePrefs(); }); };
     rng('#setDmOpacity', 'danmakuOpacity'); rng('#setDmSize', 'danmakuSize'); rng('#setDmSpeed', 'danmakuSpeed'); rng('#setDmArea', 'danmakuArea');
+    rng('#setLyricSize', 'lyricSize');
     const blk = $('#setDmBlock'); if (blk) blk.addEventListener('change', () => { p.danmakuBlock = blk.value.trim(); savePrefs(); });
     const cvh = $('#clearVideoHistory'); if (cvh) cvh.addEventListener('click', () => { localStorage.removeItem('vh-history'); renderHeroTags(); toast('影视搜索历史已清空'); });
     const cmh = $('#clearMusicHistory'); if (cmh) cmh.addEventListener('click', () => { localStorage.removeItem('vh-music-history'); renderMusicTags(); toast('音乐搜索历史已清空'); });
@@ -4092,6 +4123,14 @@
       if (idx >= 0) playLibraryFile((libList._files || [])[idx]);
     });
     // 我的歌单事件
+    // 关于页：官方QQ群卡片，点卡片或按钮复制群号
+    document.addEventListener('click', async e => {
+      const card = e.target.closest('#aboutQQCard');
+      if (!card) return;
+      const num = '1141113811';
+      try { await navigator.clipboard.writeText(num); toast('QQ群号已复制：' + num + '（幕星-MX）'); }
+      catch { toast('群号：' + num + '（请手动复制）', 4200); }
+    });
     document.addEventListener('click', async e => {
       const plpick = e.target.closest('[data-plpick]');
       if (plpick) { state.music.playlistId = plpick.dataset.plpick; renderPlaylists(); return; }
@@ -4280,6 +4319,16 @@
 
     // hero 标签
     $('#heroTags').addEventListener('click', e => {
+      const rm = e.target.closest('.tag-rm');
+      if (rm) {
+        e.stopPropagation();
+        const word = rm.dataset.rmwd;
+        const h = getHistory().filter(x => x !== word);
+        localStorage.setItem('vh-history', JSON.stringify(h));
+        renderHeroTags();
+        toast('已删除搜索历史：' + word);
+        return;
+      }
       const tag = e.target.closest('.tag');
       if (tag) doSearch(tag.dataset.wd);
     });
@@ -4506,7 +4555,54 @@
       $$('.set-tab').forEach(t => t.classList.toggle('active', t === tab));
       $$('.settings-panel').forEach(p => p.classList.toggle('active', p.dataset.panel === tab.dataset.tab));
       if (tab.dataset.tab === 'logs') loadLogs();
+      if (tab.dataset.tab === 'update') initUpdatePanel();
     }));
+    // 检测更新面板：显示当前版本 + 从 GitHub 检测
+    function versionText() { return (state.health && state.health.version) ? 'v' + state.health.version : 'v0.7.0'; }
+    function initUpdatePanel() {
+      const l = $('#updLocal'); if (l) l.textContent = versionText();
+    }
+    const updBtn = $('#updCheckBtn');
+    if (updBtn) updBtn.addEventListener('click', async () => {
+      const st = $('#updStatus'), res = $('#updResult');
+      if (st) st.textContent = '正在连接 GitHub…';
+      if (res) { res.hidden = true; res.className = 'upd-result'; }
+      updBtn.disabled = true; updBtn.textContent = '检测中…';
+      try {
+        const r = await api('/api/update/check');
+        if (st) st.textContent = r.ok ? '检测完成' : ('检测失败：' + (r.error || '未知错误'));
+        if (r.ok) {
+          if ($('#updLatest')) {
+            // 本地比线上新（如本地已升版本但还没发 Release）要如实标注，避免误导
+            const cmpLocal = (() => { const a = String(r.local || '').split('.').map(Number), b = String(r.latest || '').split('.').map(Number); for (let i = 0; i < 3; i++) { const x = a[i] || 0, y = b[i] || 0; if (x !== y) return x > y ? 1 : -1; } return 0; })();
+            $('#updLatest').textContent = 'v' + r.latest + (r.hasUpdate ? ' 🎉 有新版本' : (cmpLocal > 0 ? ' （本地版本更新，线上尚未发布）' : ' （已是最新）'));
+          }
+          if (res) {
+            res.hidden = false;
+            if (r.hasUpdate) res.className = 'upd-result has-new';
+            const assets = (r.assets || []).map(a => {
+              const sz = a.size ? ' (' + (a.size / 1024 / 1024).toFixed(1) + 'MB)' : '';
+              return `<a href="${escAttr(a.url)}" target="_blank" rel="noopener">${esc(a.name)}${sz} ↗</a>`;
+            }).join('');
+            const cmpL = (() => { const a = String(r.local || '').split('.').map(Number), b = String(r.latest || '').split('.').map(Number); for (let i = 0; i < 3; i++) { const x = a[i] || 0, y = b[i] || 0; if (x !== y) return x > y ? 1 : -1; } return 0; })();
+            const label = r.hasUpdate ? '发现新版本' : (cmpL > 0 ? '本地版本更新' : '已是最新');
+            res.innerHTML = `<div><span class="upd-badge">${label}</span>当前 <b>${esc(r.local)}</b> → 最新 <b>${esc(r.latest)}</b></div>`
+              + (r.publishedAt ? `<div style="color:var(--muted);font-size:12px;margin-top:6px">发布时间：${esc(String(r.publishedAt).slice(0, 10))}</div>` : '')
+              + (assets ? `<div class="upd-assets">${assets}</div>` : '')
+              + (r.notes ? `<div class="upd-notes">${esc(r.notes)}</div>` : '')
+              + (r.pageUrl ? `<div style="margin-top:10px"><a href="${escAttr(r.pageUrl)}" target="_blank" rel="noopener" class="about-feedback">前往 Release 页面下载 ↗</a></div>` : '');
+          }
+          toast(r.hasUpdate ? '发现新版本 v' + r.latest : '已是最新版本');
+        } else if (res) {
+          res.hidden = false;
+          res.innerHTML = `<div>检测失败：${esc(r.error || '未知错误')}</div><div style="margin-top:8px"><a href="${escAttr(r.pageUrl || 'https://github.com/CLCKING1966/muxing-mx/releases')}" target="_blank" rel="noopener" class="about-feedback">手动打开 Release 页面 ↗</a></div>`;
+        }
+      } catch (e) {
+        if (st) st.textContent = '检测失败';
+        if (res) { res.hidden = false; res.innerHTML = '<div>检测失败：' + esc(e.message) + '</div>'; }
+        toast('检测失败：' + e.message, 3600);
+      } finally { updBtn.disabled = false; updBtn.textContent = '检测更新'; }
+    });
     // 网络加速配置
     const netSave = $('#netSaveBtn');
     if (netSave) netSave.addEventListener('click', async () => {
@@ -4916,11 +5012,14 @@
   // 播放条：音乐页显示大播放条；其他栏目显示左下角 miniDock（功能完整）
   function updatePlayerFloat() {
     const p = $('#musicPlayer'); if (!p) return;
-    const floating = state.mode !== 'music';
-    p.classList.toggle('floating', floating);
+    // 先生规则：只有「音乐」「下载库」两个栏位用底部横贯播放器；其余栏位一律左下角 mini-dock 小条
+    const bottomBarModes = ['music', 'library'];
+    const useBottomBar = bottomBarModes.includes(state.mode);
+    const hasAudio = !!(state.music && state.music.playingTrack) || !!state._libAudioOn;
+    p.classList.toggle('floating', !useBottomBar);
     const dock = $('#miniDock');
     if (dock) {
-      const showDock = floating && !!(state.music && state.music.playingTrack) && !state._libAudioOn;
+      const showDock = !useBottomBar && hasAudio;
       dock.hidden = !showDock;
       document.body.classList.toggle('md-active', showDock);
     }
@@ -4933,9 +5032,9 @@
     $$('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
     const show = (id, on) => { const el = $('#' + id); if (el) el.hidden = !on; };
     show('musicPage', mode === 'music');
-    // 播放条常驻：只要有歌在播（或本地音频/音乐页），切到影视/发现等栏目也保留进度条
-    const hasMusic = !!(state.music && state.music.playingTrack) || !!state._libAudioOn;
-    show('musicPlayer', mode === 'music' || hasMusic);
+    // 先生规则：底部横贯播放器只在「音乐/下载库」栏位出现；其它栏位交给左下角 mini-dock（显示与否由 updatePlayerFloat 决定）
+    const bottomBarModes = ['music', 'library'];
+    show('musicPlayer', bottomBarModes.includes(mode));
     updatePlayerFloat();
     show('rankPage', mode === 'rank');
     show('discoverPage', mode === 'discover');
@@ -5141,15 +5240,39 @@
     const url = '/api/library/stream?file=' + enc(f.file);
     if (f.type === 'audio') {
       const audio = $('#musicAudio');
-      state._libAudioOn = true;
-      state.music.playingTrack = null; state.music.playingIdx = -1;
-      $('#mpName').textContent = f.title || f.name;
-      $('#mpSub').textContent = '下载专栏 · 本地音乐';
+      const m = state.music;
+      // 构造本地 track：走与普通音乐一致的播放链路，mini-dock / 唱片页 / 歌词全部可用
+      const track = {
+        name: f.title || f.name,
+        singer: f.singer || '本地音乐',
+        album: f.album || '下载专栏',
+        pic: f.cover ? '/api/library/stream?file=' + enc(f.cover) : '',
+        source: f.source || 'kw',
+        songmid: f.songmid || '',
+        _local: true, _localFile: f.file
+      };
+      m.playingTrack = track; m.playingUrl = url; m.playingIdx = -1;
+      state._libAudioOn = false;   // 关键：不再强制 floating 横条，统一走 mini-dock
+      $('#mpName').textContent = track.name;
+      $('#mpSub').textContent = `${track.singer}${track.album ? ' · ' + track.album : ''}`;
       $('#mpQuality').textContent = 'LOCAL';
-      state.music.playingUrl = url;
-      const p = $('#musicPlayer'); if (p) p.hidden = false;
-      audio.src = url; audio.play().catch(() => {});
-      toast('正在播放本地音乐：' + (f.title || f.name));
+      syncMiniDock(track);
+      const cov = $('#mpCover');
+      if (cov) cov.innerHTML = track.pic ? `<img src="${esc(track.pic)}" alt="">` : '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M9 18V6l10-2v12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7" cy="18" r="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17" cy="16" r="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
+      updateDiscInfo(track);
+      audio.src = url; audio.dataset.retry = '0';
+      audio.play().catch(() => {});
+      fadeInAudio(audio);
+      // 本地歌词：优先读同名 .lrc
+      if (f.lrc) {
+        api('/api/library/lrc?file=' + enc(f.lrc)).then(r => {
+          if ((r.lines || []).length) renderLyricLines(r.lines);
+          else { mpLyricText('♪ 这首本地音乐没有歌词', ''); }
+        }).catch(() => mpLyricText('♪ 本地歌词读取失败', ''));
+      } else {
+        mpLyricText('♪ 这首本地音乐没有歌词文件', '');
+      }
+      toast('正在播放本地音乐：' + track.name);
       return;
     }
     state.playing = { url, resolved: url, title: f.title || f.name, sourceId: '', ref: '', epName: '' };
@@ -5524,7 +5647,7 @@
       // 避免旧服务进程缓存旧 package.json 导致关于页显示旧版本号。
       const av = $('#aboutVer'), avk = $('#aboutVerKv');
       const frontVer = (av && av.textContent || '').replace(/^v/, '').trim();
-      const dispVer = /^\d+\.\d+\.\d+$/.test(frontVer) ? frontVer : (h.version || '0.6.9');
+      const dispVer = /^\d+\.\d+\.\d+$/.test(frontVer) ? frontVer : (h.version || '0.7.0');
       const fb = $('#footBrand');
       if (fb) fb.textContent = `幕星 MX v${dispVer} · ${isWin ? 'Windows 本地运行' : '运行于你的 NAS'}`;
       if (av) av.textContent = 'v' + dispVer;

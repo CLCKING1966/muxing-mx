@@ -1,6 +1,6 @@
 {
   "name": "muxing",
-  "version": "0.6.9",
+  "version": "0.7.0",
   "description": "幕星 · 聚合视频搜索与下载平台 (NAS / 飞牛OS)",
   "main": "electron-main.cjs",
   "productName": "幕星 MX",

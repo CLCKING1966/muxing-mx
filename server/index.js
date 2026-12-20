@@ -1039,7 +1039,27 @@ app.get('/api/library/files', (req, res) => {
       let st; try { st = fs.statSync(full); } catch { continue; }
       const isAudio = /\.(mp3|flac|m4a|aac|ogg|wav)$/i.test(ent.name);
       const matched = tasks.find(t => t.fileName === ent.name || (t.file && path.basename(t.file) === ent.name));
-      files.push({ file: rel, name: ent.name, title: matched && matched.title ? matched.title : ent.name.replace(/\.[^.]+$/, ''), size: st.size, mtime: st.mtimeMs, type: isAudio ? 'audio' : 'video' });
+      const item = { file: rel, name: ent.name, title: matched && matched.title ? matched.title : ent.name.replace(/\.[^.]+$/, ''), size: st.size, mtime: st.mtimeMs, type: isAudio ? 'audio' : 'video' };
+      if (isAudio) {
+        // 同名 .lrc / 封面（下载时由 writeMusicExtras 保存到同目录）
+        const baseNoExt = rel.replace(/\.[^.\/]+$/, '');
+        const dirRel = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/') + 1) : '';
+        const baseName = ent.name.replace(/\.[^.]+$/, '');
+        try {
+          const siblings = fs.readdirSync(path.dirname(full));
+          const lrcName = siblings.find(n => n === baseName + '.lrc');
+          const coverName = siblings.find(n => n === baseName + '.jpg' || n === baseName + '.png' || n === baseName + '.webp');
+          if (lrcName) item.lrc = (dirRel + lrcName);
+          if (coverName) item.cover = (dirRel + coverName);
+        } catch {}
+        if (matched && matched.extras) {
+          item.singer = matched.extras.singer || '';
+          item.album = matched.extras.album || '';
+          item.source = matched.extras.source || '';
+          item.songmid = matched.extras.songmid || '';
+        }
+      }
+      files.push(item);
     }
   };
   scan(dir, '', 0);
@@ -1053,6 +1073,31 @@ app.get('/api/library/stream', (req, res) => {
   if (!full.startsWith(dir + path.sep)) return apiErr(res, 400, '文件路径非法');
   if (!fs.existsSync(full)) return apiErr(res, 404, '文件不存在');
   res.sendFile(full);
+});
+// 读取下载库音乐的同名本地歌词（.lrc），返回统一 lines:[{t,text}] 结构
+app.get('/api/library/lrc', (req, res) => {
+  const rel = String(req.query.file || '').replace(/\\/g, '/');
+  const dir = path.resolve(downloader.downloadDir);
+  const full = path.resolve(dir, rel);
+  if (!full.startsWith(dir + path.sep)) return apiErr(res, 400, '文件路径非法');
+  if (!fs.existsSync(full)) return res.json({ lines: [] });
+  try {
+    let text = fs.readFileSync(full, 'utf8').replace(/^\uFEFF/, '');
+    const lines = [];
+    // 支持 [mm:ss.xx] 与 [mm:ss:xx]，一行多时间戳取第一个
+    const tagRe = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g;
+    for (const raw of text.split(/\r?\n/)) {
+      const m = tagRe.exec(raw);
+      if (!m) continue;
+      const mm = Number(m[1]) || 0, ss = Number(m[2]) || 0, frac = m[3] || '0';
+      const t = mm * 60 + ss + Number('0.' + frac);
+      const content = raw.replace(tagRe, '').trim();
+      lines.push({ t, text: content });
+      tagRe.lastIndex = 0;
+    }
+    lines.sort((a, b) => a.t - b.t);
+    res.json({ lines });
+  } catch (e) { res.json({ lines: [] }); }
 });
 app.delete('/api/library/file', (req, res) => {
   const rel = String(req.query.file || '').replace(/\\/g, '/');
@@ -1423,6 +1468,14 @@ app.get('/api/net/test', async (req, res) => {
     const r = await net.testNetwork();
     res.json({ ok: true, ...r });
   } catch (e) { apiErr(res, 502, (e && e.message) || '测试失败'); }
+});
+
+// 检测 GitHub 最新版本（设置 → 检测更新）
+app.get('/api/update/check', async (req, res) => {
+  try {
+    const r = await net.checkUpdate();
+    res.json(r);
+  } catch (e) { res.json({ ok: false, error: (e && e.message) || String(e) }); }
 });
 
 // ---------------- 运行日志 ----------------
