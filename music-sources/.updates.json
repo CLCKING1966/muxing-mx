@@ -1,0 +1,20 @@
+{
+  "xinghai-music-source.js": {
+    "updateUrl": "https://yy.kxwa.top/lx/vers.php",
+    "log": "发现新版本 v3.2.23",
+    "savedAt": 1797511963657,
+    "resolvedUrl": "https://yy.kxwa.top/lx/xinghai-music-sourcev3.2.23.js",
+    "hash": "eee75a792b7549d102cc1f4a18324d82",
+    "updatedAt": 1797607263263,
+    "version": "v3.2.23"
+  },
+  "feichangdao.js": {
+    "updateUrl": "https://gh-proxy.org/raw.githubusercontent.com/pdone/lx-music-source/main/feichangdao/latest.js",
+    "log": "非常刀官方 v5 聚合源",
+    "version": "v5",
+    "savedAt": 1797430000000,
+    "updatedAt": 1797435587682,
+    "resolvedUrl": "https://gh-proxy.org/raw.githubusercontent.com/pdone/lx-music-source/main/feichangdao/latest.js",
+    "hash": "a414c14b09d86a1320023b15efef662f"
+  }
+}

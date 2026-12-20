@@ -1,0 +1,35 @@
+# 依赖与运行时（体积大，用户自行 npm install）
+node_modules/
+node/
+*.exe
+*.msi
+*.dmg
+*.fpk
+releases/*.exe
+releases/*.fpk
+
+# 用户数据与缓存
+data/
+downloads/
+logs/
+*.log
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# 本地配置（可能含密钥）
+.env
+.env.local
+*.local.json
+
+# 构建产物
+dist/
+build/
+dist-electron/
+*.fpk.bak
+
+# 说明：releases/ 下的 exe/fpk 请通过 GitHub Release 上传，
+# 不要 git add 到仓库（单文件 >100MB 会被 GitHub 拒绝）。

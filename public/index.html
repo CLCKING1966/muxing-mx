@@ -1,0 +1,1064 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d12">
+<title>幕星 MX</title>
+<link rel="icon" type="image/png" href="/icon-256.png?v=0.6.9">
+<link rel="apple-touch-icon" href="/icon-256.png?v=0.6.9">
+<link rel="stylesheet" href="/styles.css?v=0.6.9">
+</head>
+<body>
+
+<div class="bg-decor" aria-hidden="true"></div>
+<div class="eva-stripe" aria-hidden="true"></div>
+
+<!-- Mac 风格窗口按钮（可在 设置 → 外观 里随时开关） -->
+<div class="win-dots" id="winDots" role="group" aria-label="窗口控制">
+  <button type="button" class="wd wd-close" data-win="close" title="关闭窗口" aria-label="关闭窗口"><span></span></button>
+  <button type="button" class="wd wd-min" data-win="minimize" title="最小化" aria-label="最小化"><span></span></button>
+  <button type="button" class="wd wd-max" data-win="maximize" title="最大化 / 还原" aria-label="最大化或还原"><span></span></button>
+</div>
+
+<header class="topbar">
+  <a class="brand" href="/" id="brandHome" title="幕星 MX">
+    <span class="brand-mark" aria-hidden="true">
+      <img src="/icon-256.png" alt="幕星 MX" width="36" height="36">
+    </span>
+    <span class="brand-text">
+      <span class="brand-name">幕星</span>
+      <span class="brand-sub">把片源，收进一个港湾。</span>
+    </span>
+  </a>
+
+  <div class="mode-switch" role="tablist" aria-label="模式">
+    <button class="mode-btn active" data-mode="video" role="tab">影视</button>
+    <button class="mode-btn" data-mode="music" role="tab">音乐</button>
+    <button class="mode-btn" data-mode="discover" role="tab">发现</button>
+    <button class="mode-btn" data-mode="rank" role="tab">榜单</button>
+    <button class="mode-btn" data-mode="live" role="tab">直播</button>
+    <button class="mode-btn" data-mode="fav" role="tab">收藏</button>
+    <button class="mode-btn" data-mode="history" role="tab">历史</button>
+    <button class="mode-btn" data-mode="library" role="tab">下载库</button>
+  </div>
+
+  <form class="searchbar" id="searchForm" autocomplete="off">
+    <svg class="s-icon" viewBox="0 0 24 24" width="18" height="18"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <input id="searchInput" name="wd" type="search" placeholder="搜索电影、剧集、动漫、综艺…" maxlength="80" enterkeyhint="search">
+    <button type="button" class="clear-btn" id="clearBtn" title="清空" hidden>×</button>
+    <button type="submit" class="search-submit">搜索</button>
+  </form>
+
+  <div class="top-actions">
+    <button class="icon-btn top-pansou-btn" id="btnPansou" title="网盘搜索（PanSou）">
+      <svg viewBox="0 0 24 24" width="20" height="20"><path d="M6.5 18a4.5 4.5 0 01-.6-8.96A6 6 0 0117.8 9.5 3.75 3.75 0 0117 18H6.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.5 13.5l5-5m0 0h-3.2m3.2 0v3.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="btn-label">盘搜</span>
+    </button>
+    <button class="icon-btn user-chip" id="btnUser" title="我的账户与私人档案"><span class="user-chip-avatar" id="topAvatar">幕</span></button>
+    <button class="icon-btn" id="btnDownloads" title="下载任务">
+      <svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 3v11m0 0l-4-4m4 4l4-4M4 19h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="badge" id="dlBadge" hidden>0</span>
+    </button>
+    <button class="icon-btn" id="btnSettings" title="设置与片源">
+      <svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <span class="btn-label">设置</span>
+    </button>
+    <div class="theme-switch" role="group" aria-label="主题">
+      <button data-theme-btn="dark" title="深色主题">
+        <svg viewBox="0 0 24 24" width="17" height="17"><path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+      <button data-theme-btn="light" title="白色主题">
+        <svg viewBox="0 0 24 24" width="17" height="17"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <button data-theme-btn="eva" title="EVA 初号机主题">
+        <span class="eva-glyph">EVA</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="page">
+
+  <section class="source-bar" id="sourceBar" hidden>
+    <div class="source-chips" id="sourceChips"></div>
+  </section>
+
+  <section class="hero" id="hero">
+    <div class="hero-inner">
+      <p class="hero-kicker"><span class="dot"></span> 多源聚合 · 一处搜索 · 一键下载</p>
+      <h1 class="hero-title">把片源，<em>收进一个港湾。</em></h1>
+      <p class="hero-desc" id="heroDesc">接入你自己的影视采集源，同时检索、去重合并、在线播放与离线下载。数据只存在你的 NAS 上。</p>
+      <div class="hero-quick">
+        <button type="button" class="mini-btn primary" id="heroDiscoverBtn">分类找片</button>
+        <button type="button" class="mini-btn ghost" id="heroAiBtn">AI 智能找片</button>
+        <button type="button" class="mini-btn ghost" id="heroFavBtn">收藏夹</button>
+        <button type="button" class="mini-btn ghost" id="heroHistoryBtn">观看历史</button>
+        <button type="button" class="mini-btn ghost" id="heroLibraryBtn">下载专栏</button>
+      </div>
+      <div class="hero-tags" id="heroTags"></div>
+      <div class="hero-features">
+        <div class="feat"><span class="feat-ico">01</span><b>聚合搜索</b><span>并发检索全部片源，同名影片自动合并</span></div>
+        <div class="feat"><span class="feat-ico">02</span><b>在线播放</b><span>HLS 流媒体代理播放，不依赖浏览器跨域</span></div>
+        <div class="feat"><span class="feat-ico">03</span><b>离线下载</b><span>ffmpeg 转 MP4，无 ffmpeg 自动切换内置下载器</span></div>
+      </div>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <div class="ring ring-a"></div><div class="ring ring-b"></div><div class="ring ring-c"></div>
+      <div class="hero-eva-text">AT·FIELD</div>
+      <div class="hero-eva-sub">EMERGENCY / PATTERN BLUE</div>
+      <div class="hero-eva-code">NERV-07 // ONLINE</div>
+    </div>
+  </section>
+
+  <section class="results" id="results" hidden>
+    <div class="results-head">
+      <div class="results-info" id="resultInfo"></div>
+      <div class="results-stats" id="resultStats"></div>
+    </div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section class="empty" id="empty" hidden>
+    <div class="empty-ico">
+      <svg viewBox="0 0 24 24" width="34" height="34"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M20 20l-3.5-3.5M8 11h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </div>
+    <h3 id="emptyTitle">没有找到相关内容</h3>
+    <p id="emptyDesc">换个关键词试试，或者去「设置 → 片源管理」添加更多源。</p>
+  </section>
+
+  <!-- 音乐模式 -->
+  <section class="music-page lx" id="musicPage" hidden>
+    <aside class="lx-side" aria-label="音乐导航">
+      <button type="button" class="lx-nav active" data-lxview="search" title="搜索">
+        <svg viewBox="0 0 24 24" width="20" height="20"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span>搜索</span>
+      </button>
+      <button type="button" class="lx-nav" data-lxview="fav" title="喜欢">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 20.4 4.6 13a5 5 0 0 1 7.4-6.7A5 5 0 0 1 19.4 13L12 20.4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>喜欢</span>
+      </button>
+      <button type="button" class="lx-nav" data-lxview="queue" title="播放列表">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 6h16M4 12h16M4 18h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span>列表</span>
+      </button>
+      <button type="button" class="lx-nav" data-lxview="history" title="历史">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 12a8 8 0 108-8 8 8 0 00-6.6 3.4M4 4v3.6h3.6M12 8v4l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>历史</span>
+      </button>
+      <button type="button" class="lx-nav" data-lxview="playlists" title="我的歌单">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 5h12M4 10h12M4 15h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M17 18V9l3-1v9a2 2 0 11-3 0z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        <span>歌单</span>
+      </button>
+      <button type="button" class="lx-nav" data-lxview="scripts" title="音乐源">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M9 18V6l10-2v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7" cy="18" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="16" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        <span>音乐源</span>
+      </button>
+      <div class="lx-side-foot"><span class="lx-brand">LX</span></div>
+    </aside>
+    <div class="lx-main">
+      <div class="music-head">
+        <div class="music-head-lead">
+          <div class="music-lead-text">
+            <h2 class="music-title" id="lxTitle">搜索</h2>
+            <p class="music-sub" id="musicScriptsLine">正在读取音乐源…</p>
+          </div>
+          <a class="star-sea-credit" id="starSeaCredit" href="https://yy.kxwa.top/web/" target="_blank" rel="noopener" title="点击访问星海音乐官网">
+            <span class="star-sea-credit-title">星海音乐官网 ↗</span>
+            <span class="star-sea-credit-sub">感谢星海音乐提供音乐API</span>
+          </a>
+        </div>
+        <div class="music-head-right">
+          <div class="platform-switch" id="musicPlatforms" role="tablist" aria-label="音乐平台">
+            <button type="button" class="platform-btn active" data-platform="kw" role="tab">酷我</button>
+            <button type="button" class="platform-btn" data-platform="wy" role="tab">网易云</button>
+            <button type="button" class="platform-btn" data-platform="tx" role="tab">QQ音乐</button>
+            <button type="button" class="platform-btn" data-platform="kg" role="tab">酷狗</button>
+            <button type="button" class="platform-btn" data-platform="mg" role="tab">咪咕</button>
+            <button type="button" class="platform-btn" data-platform="bili" role="tab">哔哩</button>
+            <button type="button" class="platform-btn" data-platform="qs" role="tab">汽水</button>
+            <button type="button" class="platform-btn" data-platform="all" role="tab">聚合</button>
+          </div>
+          <span class="music-quality-label">默认音质</span>
+          <select id="musicQualitySel" class="music-quality-sel">
+            <option value="128k">128K</option>
+            <option value="320k">320K</option>
+            <option value="flac" selected>FLAC 无损（最高）</option>
+          </select>
+          <!-- 顶层音乐模式切换：LX（原多源体系）/ 星海（星海音乐专栏） -->
+          <div class="music-mode-switch" id="musicModeSwitch" role="tablist" aria-label="音乐模式">
+            <span class="music-mode-glider" id="musicModeGlider" aria-hidden="true"></span>
+            <button type="button" class="music-mode-btn active" data-musicmode="lx" role="tab" title="LX 音乐：多平台聚合，星海/野花等音源脚本">LX</button>
+            <button type="button" class="music-mode-btn" data-musicmode="xinghai" role="tab" title="星海音乐：官方通道">星海</button>
+          </div>
+          <button type="button" class="mini-btn ghost" id="btnMusicSources">音乐源管理</button>
+        </div>
+      </div>
+      <div class="lx-view" id="lxSearchView">
+        <div class="music-hint" id="musicHint">
+          <p>输入歌名、歌手或专辑开始搜索。可切换「聚合 / 酷我 / 网易云」等分平台搜索；播放与下载地址由 lx-music 兼容的音源脚本解析（星海 / 野花）。右上角可切换 LX / 星海 两套音乐模式。</p>
+          <div class="hero-tags" id="musicTags"></div>
+        </div>
+        <div class="lx-thead" id="lxThead" hidden>
+          <span>#</span><span>歌曲名</span><span>艺术家</span><span>专辑名</span><span>时长</span>
+        </div>
+        <div class="music-list" id="musicList" hidden></div>
+      </div>
+      <div class="lx-view" id="lxFavView" hidden>
+        <div class="lx-thead" id="lxFavThead" hidden>
+          <span>#</span><span>歌曲名</span><span>艺术家</span><span>专辑名</span><span>时长</span>
+        </div>
+        <div class="music-list" id="lxFavList"></div>
+        <div class="lx-empty" id="lxFavEmpty">还没有喜欢的歌曲。在歌曲列表里点「♥」即可收藏到这里。</div>
+      </div>
+      <div class="lx-view" id="lxQueueView" hidden>
+        <div class="lx-thead" id="lxQueueThead" hidden>
+          <span>#</span><span>歌曲名</span><span>艺术家</span><span>专辑名</span><span>时长</span>
+        </div>
+        <div class="music-list" id="lxQueueList"></div>
+        <div class="lx-empty" id="lxQueueEmpty">播放列表为空。搜索并播放任意歌曲后，所在列表会自动加入这里。</div>
+      </div>
+      <div class="lx-view" id="lxHistView" hidden>
+        <div class="lx-empty" id="lxHistEmpty">暂无搜索历史</div>
+        <div class="hero-tags" id="lxHistTags"></div>
+      </div>
+      <div class="lx-view" id="lxPlaylistView" hidden>
+        <div class="pl-head">
+          <div class="pl-side" id="plList"></div>
+          <div class="pl-main">
+            <div class="pl-bar">
+              <b id="plCurrentName">我的歌单</b>
+              <div class="pl-bar-actions">
+                <button type="button" class="mini-btn ghost" id="plRenameBtn">改名</button>
+                <button type="button" class="mini-btn ghost" id="plDeleteBtn">删除歌单</button>
+                <button type="button" class="mini-btn primary" id="plNewBtn">＋ 新建歌单</button>
+              </div>
+            </div>
+            <div class="pl-move-bar" id="plMoveBar" hidden>
+              <span id="plMoveInfo">把这首歌换到第几排？</span>
+              <input type="number" id="plMoveTo" min="1" max="999" placeholder="输入排号，如 10">
+              <button type="button" class="mini-btn primary" id="plMoveOk">确定换位</button>
+              <button type="button" class="mini-btn ghost" id="plMoveCancel">取消</button>
+            </div>
+            <div class="music-list" id="plTracks"></div>
+            <div class="lx-empty" id="plEmpty" hidden>这个歌单还没有歌曲。在搜索页点歌曲右侧「＋」就能加入歌单。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 发现（分类筛选 + AI 智能找片） -->
+  <section class="subpage" id="discoverPage" hidden>
+    <div class="sub-head">
+      <div><h2 class="sub-title">发现好片</h2><p class="sub-desc">分类筛选实时来自懂片帝片库；AI 智能找片用一句话描述你想看的，自动推荐并可直接播放。</p></div>
+    </div>
+    <div class="ai-box">
+      <div class="ai-title"><span class="ai-badge">AI</span> AI 智能找片</div>
+      <div class="ai-row">
+        <input id="aiInput" class="set-input" maxlength="300" placeholder="例如：推荐几部 2025 年高分科幻电影 / 适合和孩子一起看的动画电影 / 类似《狂飙》的扫黑剧">
+        <button type="button" class="mini-btn primary" id="aiSearchBtn">AI 找片</button>
+      </div>
+      <div class="ai-answer" id="aiAnswer" hidden></div>
+      <div class="ai-examples" id="aiExamples">
+        <button type="button" class="tag" data-ai="推荐几部高分科幻电影">高分科幻电影</button>
+        <button type="button" class="tag" data-ai="最近很火的国产电视剧">最近很火的国产剧</button>
+        <button type="button" class="tag" data-ai="适合全家一起看的喜剧电影">全家看的喜剧</button>
+        <button type="button" class="tag" data-ai="豆瓣高分悬疑剧">高分悬疑剧</button>
+      </div>
+    </div>
+    <div class="filter-box" id="filterBox">
+      <div class="filter-row" data-filter="sort"></div>
+      <div class="filter-row" data-filter="genre"></div>
+      <div class="filter-row" data-filter="area"></div>
+      <div class="filter-row" data-filter="year"></div>
+      <div class="filter-row" data-filter="kind"></div>
+    </div>
+    <div class="results-head"><div class="results-info" id="discoverInfo">正在加载片库…</div></div>
+    <div class="grid" id="discoverGrid"></div>
+    <div class="load-more-wrap"><button type="button" class="mini-btn ghost" id="discoverMoreBtn" hidden>加载更多</button></div>
+  </section>
+
+  <!-- 直播（央视直播 + 网络电台） -->
+  <section class="subpage" id="livePage" hidden>
+    <div class="sub-head">
+      <div><h2 class="sub-title">直播 &amp; 电台</h2><p class="sub-desc">央视直播与网络电台（Radio Browser 中文电台），点击即可播放。</p></div>
+      <div class="platform-switch" id="liveTabs">
+        <button type="button" class="platform-btn active" data-livetab="cctv">央视直播</button>
+        <button type="button" class="platform-btn" data-livetab="radio">网络电台</button>
+      </div>
+    </div>
+    <div class="live-radio-search" id="radioSearchWrap" hidden>
+      <input id="radioSearchInput" class="set-input" placeholder="搜索电台名称，例如：中国之声 / 音乐广播">
+      <button type="button" class="mini-btn primary" id="radioSearchBtn">搜索电台</button>
+    </div>
+    <div class="live-grid" id="liveGrid"><div class="lx-empty">正在加载直播源…</div></div>
+    <div class="live-player" id="livePlayerBox" hidden>
+      <div class="lp-head"><b id="liveNowName">正在播放</b><button type="button" class="mini-btn ghost" id="liveStopBtn">停止</button></div>
+      <video id="liveVideo" controls playsinline webkit-playsinline x5-playsinline hidden></video>
+      <audio id="liveAudio" controls hidden></audio>
+    </div>
+  </section>
+
+  <!-- 收藏夹 -->
+  <section class="subpage" id="favPage" hidden>
+    <div class="sub-head"><div><h2 class="sub-title">我的收藏</h2><p class="sub-desc">收藏的电影、电视剧、动漫都会同步保存在服务端，换设备也在。</p></div></div>
+    <div class="grid" id="favGrid"></div>
+    <div class="lx-empty" id="favEmpty">还没有收藏。在影片详情或播放页点「收藏」即可加入。</div>
+  </section>
+
+  <!-- 观看历史 -->
+  <section class="subpage" id="historyPage" hidden>
+    <div class="sub-head"><div><h2 class="sub-title">观看历史</h2><p class="sub-desc">自动记录看到哪一集、看到第几分钟，点一下继续观看。</p></div>
+      <button type="button" class="mini-btn ghost" id="historyClearBtn">清空历史</button></div>
+    <div class="history-list" id="historyList"></div>
+    <div class="lx-empty" id="historyEmpty">还没有观看记录。播放任意剧集后会自动出现在这里。</div>
+  </section>
+
+  <!-- 下载专栏 -->
+  <section class="subpage" id="libraryPage" hidden>
+    <div class="sub-head"><div><h2 class="sub-title">下载专栏</h2><p class="sub-desc">已经下载到本地的视频和音乐，直接在软件里播放，再也不用满硬盘找文件。</p></div>
+      <button type="button" class="mini-btn ghost" id="libraryRefreshBtn">刷新</button></div>
+    <div class="dl-pathbar" id="libraryPathBar"></div>
+    <div class="library-tabs platform-switch" id="libraryTabs">
+      <button type="button" class="platform-btn active" data-libtab="video">已下载视频</button>
+      <button type="button" class="platform-btn" data-libtab="audio">已下载音乐</button>
+    </div>
+    <div class="library-list" id="libraryList"></div>
+    <div class="lx-empty" id="libraryEmpty">还没有下载内容。去搜索页下载视频或音乐，完成后会自动出现在这里。</div>
+  </section>
+
+  <!-- 榜单模式 -->
+  <section class="rank-page" id="rankPage" hidden>
+    <div class="rank-head">
+      <div>
+        <h2 class="rank-title">排行榜</h2>
+        <p class="rank-sub" id="rankSub">豆瓣评分 · 腾讯视频 · 爱奇艺 · 优酷 · 院线上映 · 实时更新（每 5 分钟自动刷新）</p>
+      </div>
+      <div class="rank-head-right">
+        <span class="rank-updated" id="rankUpdated"></span>
+        <button type="button" class="mini-btn ghost" id="rankRefresh">刷新</button>
+      </div>
+    </div>
+    <div class="rank-tabs">
+      <div class="platform-switch" id="rankSources" role="tablist" aria-label="榜单来源"></div>
+      <div class="platform-switch subtle" id="rankTypes" role="tablist" aria-label="榜单类型"></div>
+    </div>
+    <div class="rank-grid" id="rankGrid"></div>
+  </section>
+</main>
+
+<!-- 幕星通用对话框：替代浏览器原生 prompt/confirm/alert -->
+<div class="modal" id="mxDialog" aria-hidden="true">
+  <div class="modal-mask" data-close="mxdialog"></div>
+  <div class="mx-dialog-box">
+    <div class="mx-dialog-icon" id="mxDlgIcon">✦</div>
+    <h3 class="mx-dialog-title" id="mxDlgTitle">提示</h3>
+    <div class="mx-dialog-body" id="mxDlgBody"></div>
+    <input class="mx-dialog-input" id="mxDlgInput" hidden>
+    <input class="mx-dialog-input" id="mxDlgInput2" hidden>
+    <div class="mx-dialog-actions">
+      <button type="button" class="mini-btn ghost" id="mxDlgCancel">取消</button>
+      <button type="button" class="mini-btn primary" id="mxDlgOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 插件详情面板：点插件"打开"时显示说明、状态与操作入口 -->
+<div class="modal" id="pluginInfoModal" aria-hidden="true">
+  <div class="modal-mask" data-close="pluginInfo"></div>
+  <div class="plugin-info-box">
+    <div class="pi-head">
+      <div class="pi-ico" id="piIco">?</div>
+      <div class="pi-head-main"><div class="pi-title" id="piTitle">插件</div><div class="pi-ver" id="piVer"></div></div>
+      <button class="icon-btn ghost" data-close="pluginInfo" title="关闭">×</button>
+    </div>
+    <div class="pi-desc" id="piDesc"></div>
+    <div class="pi-tags" id="piTags"></div>
+    <div class="pi-status" id="piStatus"></div>
+    <div class="pi-actions" id="piActions"></div>
+  </div>
+</div>
+
+<!-- 网盘搜索 PanSou 独立面板 -->
+<div class="modal" id="pansouModal" aria-hidden="true">
+  <div class="modal-mask" data-close="pansou"></div>
+  <div class="pansou-box">
+    <div class="pansou-head">
+      <div><div class="pansou-title">网盘搜索 <span class="pansou-tag">PanSou</span></div><div class="pansou-sub">搜索网盘资源，结果可直接复制分享链接</div></div>
+      <button class="icon-btn ghost" data-close="pansou" title="关闭">×</button>
+    </div>
+    <form class="pansou-search" id="pansouForm" autocomplete="off">
+      <svg viewBox="0 0 24 24" width="18" height="18"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <input id="pansouInput" type="search" placeholder="输入片名 / 关键词，搜索网盘资源…" maxlength="80" enterkeyhint="search">
+      <button type="submit" class="mini-btn primary">搜索</button>
+    </form>
+    <div class="pansou-status" id="pansouStatus"></div>
+    <div class="pansou-results" id="pansouResults"><div class="pansou-empty">输入关键词开始搜索网盘资源</div></div>
+  </div>
+</div>
+
+<!-- 左下角浮动播放条：非音乐栏目播放时常驻，功能完整（暂停/进度/剩余时长/打开唱片页） -->
+<div class="mini-dock" id="miniDock" hidden>
+  <canvas class="mini-dock-vis" id="miniDockVis"></canvas>
+  <button type="button" class="mini-dock-cover" id="miniDockCover" title="打开唱片页"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M9 18V6l10-2v12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="7" cy="18" r="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17" cy="16" r="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+  <div class="mini-dock-info">
+    <div class="mini-dock-name" id="miniDockName">未播放</div>
+    <div class="mini-dock-sub" id="miniDockSub">选择歌曲开始播放</div>
+  </div>
+  <button type="button" class="mini-dock-play" id="miniDockPlay" title="播放 / 暂停"><svg viewBox="0 0 24 24" width="18" height="18"><path id="miniDockPlayIcon" d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
+  <div class="mini-dock-progress">
+    <input type="range" class="mini-dock-seek" id="miniDockSeek" min="0" max="1000" value="0" step="1" title="拖动调整进度">
+  </div>
+  <span class="mini-dock-time" id="miniDockTime">0:00</span>
+</div>
+
+<div class="music-player" id="musicPlayer" hidden>
+  <canvas class="mp-visual" id="mpVisual"></canvas>
+  <button type="button" class="mp-cover" id="mpCover" title="点开唱片 / 歌词页"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M9 18V6l10-2v12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7" cy="18" r="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17" cy="16" r="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+  <div class="mp-info">
+    <div class="mp-name" id="mpName">未播放</div>
+    <div class="mp-sub" id="mpSub">选择歌曲开始播放</div>
+  </div>
+  <audio id="musicAudio" preload="none"></audio>
+  <div class="mp-ctl">
+    <button type="button" class="mp-play" id="mpPlay" title="播放 / 暂停"><svg viewBox="0 0 24 24" width="18" height="18"><path id="mpPlayIcon" d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
+    <input type="range" class="mp-seek" id="mpSeek" min="0" max="1000" value="0" step="1" title="播放进度">
+    <span class="mp-time" id="mpTime">00:00 / 00:00</span>
+  </div>
+  <div class="mp-lyric" id="mpLyricWrap" title="点开完整歌词">
+    <div class="mp-lyric-cur" id="mpLyricCur">♪ 选择歌曲开始播放</div>
+    <div class="mp-lyric-next" id="mpLyricNext"></div>
+  </div>
+  <div class="mp-actions">
+    <span class="mp-quality" id="mpQuality"></span>
+    <button class="mini-btn" id="mpDownload">下载</button>
+  </div>
+</div>
+
+<div class="modal" id="lyricModal" aria-hidden="true">
+  <div class="modal-mask" data-close="lyric"></div>
+  <div class="lyric-box">
+    <div class="lyric-head">
+      <div><div class="lyric-title" id="lyricTitle">歌词</div><div class="lyric-sub" id="lyricSub"></div></div>
+      <button class="icon-btn ghost" data-close="lyric" title="关闭">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="lyric-body" id="lyricBody"><div class="lx-empty">暂无歌词</div></div>
+  </div>
+</div>
+
+<!-- 网易云风格唱片 / 专辑播放页 -->
+<div class="modal" id="discModal" aria-hidden="true">
+  <div class="modal-mask" data-close="disc"></div>
+  <div class="disc-box">
+    <div class="disc-head">
+      <button class="icon-btn ghost" data-close="disc" title="收起">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="disc-head-title" id="discHeadTitle">正在播放</div>
+      <button class="mini-btn ghost" id="discStyleBtn" title="切换专辑封面样式">切换封面样式</button>
+    </div>
+    <div class="disc-main">
+      <div class="disc-visual mode-vinyl" id="discVisual">
+        <div class="disc-platter">
+          <div class="disc-vinyl" id="discVinyl">
+            <div class="disc-grooves"></div>
+            <div class="disc-label"><img id="discCoverImg" src="" alt="" onerror="this.style.display='none'"></div>
+          </div>
+          <img class="disc-arm" id="discArm" src="/theme/disc-arm.png?v=0.6.9" alt="">
+        </div>
+        <div class="disc-track-meta">
+          <div class="disc-meta-line"><b>歌曲名：</b><span id="discMetaName">—</span></div>
+          <div class="disc-meta-line"><b>艺术家：</b><span id="discMetaSinger">—</span></div>
+          <div class="disc-meta-line"><b>专辑名：</b><span id="discMetaAlbum">—</span></div>
+        </div>
+        <div class="disc-square">
+          <div class="disc-sq-img"><img id="discSquareImg" src="" alt="" onerror="this.style.display='none'"></div>
+          <div class="disc-sq-meta">
+            <div class="disc-sq-line"><b>歌曲名：</b><span id="discSqName">—</span></div>
+            <div class="disc-sq-line"><b>艺术家：</b><span id="discSqSinger">—</span></div>
+            <div class="disc-sq-line"><b>专辑名：</b><span id="discSqAlbum">—</span></div>
+          </div>
+        </div>
+        <div class="disc-round" id="discRound">
+          <div class="disc-round-img"><img id="discRoundImg" src="" alt="" onerror="this.style.display='none'"></div>
+        </div>
+        <div class="disc-now" id="discNow">
+          <div class="disc-now-name" id="discNowName">—</div>
+          <div class="disc-now-sub" id="discNowSub">—</div>
+          <div class="disc-now-album" id="discNowAlbum"></div>
+        </div>
+      </div>
+      <div class="disc-lyric-wrap">
+        <div class="disc-tabs">
+          <button type="button" class="disc-tab active" data-dtab="lyric">歌词</button>
+          <button type="button" class="disc-tab" data-dtab="comments">评论 <span class="disc-tab-count" id="discCommentCount"></span></button>
+          <button type="button" class="disc-tab" data-dtab="list">列表</button>
+          <span class="disc-platform" id="discPlatform"></span>
+        </div>
+        <div class="disc-lyric" id="discLyricBody"><div class="lx-empty">暂无歌词</div></div>
+        <div class="disc-comments" id="discComments" hidden></div>
+        <div class="disc-list" id="discList" hidden>
+          <div class="dl-side" id="dlSide"></div>
+          <div class="dl-table-wrap">
+            <div class="dl-head"><span>#</span><span>歌曲名</span><span>艺术家</span><span>专辑名</span><span>时长</span></div>
+            <div class="dl-body" id="dlBody"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="disc-tools">
+      <button type="button" class="disc-tool active" id="discLrc" title="显示 / 隐藏歌词">LRC</button>
+      <button type="button" class="disc-tool" id="discKaraoke" title="逐字歌词：歌词按字高亮，接近 KTV 效果">逐字</button>
+      <button type="button" class="disc-tool" id="discAppleLyric" title="Apple Music 风格歌词页：流体背景 + 逐字高亮">Apple</button>
+      <button type="button" class="disc-tool" id="discMode" title="播放模式：列表顺序播放（点击切换）">顺序</button>
+      <button type="button" class="disc-tool" id="discRate" title="倍数播放">1.0x</button>
+      <div class="disc-rate-menu" id="discRateMenu" hidden>
+        <div class="drm-top"><b id="drmValue">1.00x</b>
+          <label class="drm-chk"><input type="checkbox" id="drmPitch" checked> 音调补偿</label>
+          <button type="button" id="drmReset">重置</button>
+        </div>
+        <input type="range" class="drm-slider" id="drmSlider" min="0.5" max="3" step="0.05" value="1" title="播放速度">
+        <div class="drm-presets" id="drmPresets">
+          <button type="button" data-rate="0.5">0.5x</button><button type="button" data-rate="0.75">0.75x</button>
+          <button type="button" data-rate="1">1.0x</button><button type="button" data-rate="1.25">1.25x</button>
+          <button type="button" data-rate="1.5">1.5x</button><button type="button" data-rate="2">2.0x</button>
+          <button type="button" data-rate="3">3.0x</button>
+        </div>
+      </div>
+      <button type="button" class="disc-tool" id="discQueue" title="播放列表">列表</button>
+      <button type="button" class="disc-tool" id="discCommentBtn" title="歌曲评论（跟随当前音乐平台）">评论</button>
+      <button type="button" class="disc-tool" id="discFav" title="喜欢这首歌">♥</button>
+      <span class="disc-tool-label">声音</span>
+      <button type="button" class="disc-tool icon" id="discMute" title="静音 / 恢复">♪</button>
+      <input type="range" class="disc-vol" id="discVol" min="0" max="1" step="0.05" value="1" title="音量">
+      <span class="disc-tool-sep"></span>
+      <button type="button" class="disc-tool" id="discVisualBtn" title="音频显示（音频可视化）">音频显示</button>
+      <span class="disc-tool-label">调色</span>
+      <span class="disc-palette" id="discPalette">
+        <button type="button" data-vcolor="#ff6a3d" style="--c:#ff6a3d" title="暮橙"></button>
+        <button type="button" data-vcolor="#2f8cff" style="--c:#2f8cff" title="海蓝"></button>
+        <button type="button" data-vcolor="#9cff2e" style="--c:#9cff2e" title="EVA 绿"></button>
+        <button type="button" data-vcolor="#c46bff" style="--c:#c46bff" title="紫电"></button>
+        <button type="button" data-vcolor="#38e8c6" style="--c:#38e8c6" title="青碧"></button>
+      </span>
+      <input type="color" class="disc-color" id="discColor" value="#ff6a3d" title="自定义可视化颜色">
+    </div>
+    <canvas class="visual-canvas" id="visualCanvas" hidden></canvas>
+    <div class="disc-foot">
+      <button type="button" class="disc-btn" id="discPrev" title="上一首"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M7 5v14M19 5L9 12l10 7z" fill="currentColor"/></svg></button>
+      <button type="button" class="disc-btn big" id="discPlay" title="播放 / 暂停"><svg viewBox="0 0 24 24" width="24" height="24"><path id="discPlayIcon" d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
+      <button type="button" class="disc-btn" id="discNext" title="下一首"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M17 5v14M5 5l10 7-10 7z" fill="currentColor"/></svg></button>
+      <input type="range" class="disc-seek" id="discSeek" min="0" max="1000" value="0" step="1" title="播放进度">
+      <span class="disc-time" id="discTime">00:00 / 00:00</span>
+    </div>
+  </div>
+</div>
+
+<footer class="foot">
+  <span id="footBrand">幕星 MX · 正在连接…</span>
+  <span class="foot-sep">/</span>
+  <span id="footStatus">正在连接服务…</span>
+</footer>
+
+<!-- 详情抽屉 -->
+<aside class="drawer detail-drawer" id="detailDrawer" aria-hidden="true">
+  <div class="drawer-mask" data-close="detail"></div>
+  <div class="drawer-panel">
+    <div class="drawer-topbar">
+      <button class="icon-btn ghost" data-close="detail" title="关闭">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <span class="drawer-label">详情 / DETAIL</span>
+    </div>
+    <div class="detail-body" id="detailBody"></div>
+  </div>
+</aside>
+
+<!-- 下载抽屉 -->
+<aside class="drawer download-drawer" id="downloadDrawer" aria-hidden="true">
+  <div class="drawer-mask" data-close="download"></div>
+  <div class="drawer-panel">
+    <div class="drawer-topbar">
+      <div class="drawer-title">下载任务</div>
+      <div class="drawer-top-actions">
+        <span class="dl-engine" id="dlEngine"></span>
+        <button class="icon-btn ghost" data-close="download" title="关闭">
+          <svg viewBox="0 0 24 24" width="20" height="20"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="dl-pathbar" id="dlPathBar"></div>
+    <div class="dl-list" id="dlList"></div>
+  </div>
+</aside>
+
+<!-- 播放器 -->
+<div class="modal" id="playerModal" aria-hidden="true">
+  <div class="modal-mask" data-close="player"></div>
+  <div class="player-box bili" id="playerBox">
+    <div class="player-head">
+      <button class="icon-btn ghost p-back" data-close="player" title="返回">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="player-title" id="playerTitle"></div>
+      <div class="player-head-actions">
+        <button class="mini-btn ghost" id="playerDownload" title="下载当前集">下载本集</button>
+      </div>
+    </div>
+    <div class="player-main">
+      <div class="player-left">
+        <div class="player-stage" id="playerStage">
+          <video id="video" playsinline webkit-playsinline x5-playsinline></video>
+          <canvas id="danmuCanvas"></canvas>
+          <div class="player-loading" id="playerLoading">正在缓冲…</div>
+          <div class="bili-big" id="biliBig" title="播放/暂停"><svg viewBox="0 0 24 24" width="34" height="34"><path id="biliBigIcon" d="M8 5v14l11-7z" fill="currentColor"/></svg></div>
+          <div class="bili-ctrl" id="biliCtrl">
+            <div class="bili-progress" id="biliProgress">
+              <div class="bp-buf" id="bpBuf"></div>
+              <div class="bp-cur" id="bpCur"></div>
+              <div class="bp-dot" id="bpDot"></div>
+            </div>
+            <div class="bili-bar">
+              <button type="button" class="bili-btn" id="biliPlay" title="播放/暂停"><svg viewBox="0 0 24 24" width="22" height="22"><path id="biliPlayIcon" d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
+              <span class="bili-time" id="biliTime">00:00 / 00:00</span>
+              <div class="bili-spacer"></div>
+              <button type="button" class="bili-btn text" id="biliSr" title="超分辨率（AI 实时放大锐化）">超分</button>
+              <button type="button" class="bili-btn text" id="playerDanmaku" title="弹幕开关">弹</button>
+              <button type="button" class="bili-btn text" id="biliAudioTrackBtn" title="音轨切换" hidden>音轨</button>
+              <div class="bili-speed-menu" id="biliAudioTrackMenu" hidden></div>
+              <button type="button" class="bili-btn text" id="biliSkipIntro" title="跳过片头设置（开关 / 时长）" hidden>跳过片头</button>
+              <div class="bili-skip-pop" id="biliSkipPop" hidden>
+                <div class="bsp-head"><b>跳过片头</b><button type="button" id="bspClose" title="关闭">✕</button></div>
+                <label class="bsp-row"><span>自动显示跳过按钮</span><input type="checkbox" class="switch" id="bspOn"></label>
+                <label class="bsp-row"><span>片头时长（秒）</span><input type="number" class="bsp-sec" id="bspSec" min="5" max="600" value="90"></label>
+                <div class="bsp-note" id="bspNote">播放时读取 HLS 智能识别；未识别则用上方秒数</div>
+                <button type="button" class="bsp-skip" id="bspSkipNow">立即跳过片头</button>
+              </div>
+              <button type="button" class="bili-btn text" id="biliCastBtn" title="投屏到电视">投屏</button>
+              <button type="button" class="bili-btn text" id="biliSpeedBtn" title="倍速播放">1.0x</button>
+              <div class="bili-speed-menu" id="biliSpeedMenu" hidden>
+                <button type="button" data-rate="3">3.0x</button>
+                <button type="button" data-rate="2">2.0x</button>
+                <button type="button" data-rate="1.5">1.5x</button>
+                <button type="button" data-rate="1.25">1.25x</button>
+                <button type="button" data-rate="1">1.0x</button>
+                <button type="button" data-rate="0.75">0.75x</button>
+                <button type="button" data-rate="0.5">0.5x</button>
+              </div>
+              <button type="button" class="bili-btn" id="biliMute" title="静音"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 010 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+              <input type="range" class="bili-vol" id="biliVol" min="0" max="1" step="0.05" value="1" title="音量">
+              <button type="button" class="bili-btn" id="biliWebFull" title="网页全屏"><svg viewBox="0 0 24 24" width="20" height="20"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7 9h10M7 12h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+              <button type="button" class="bili-btn" id="biliFs" title="全屏"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            </div>
+          </div>
+        </div>
+        <div class="bili-dmbar" id="biliDmbar">
+          <span class="bili-dm-label"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 5h16v11H9l-5 4V5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>
+          <input id="biliDmInput" class="bili-dm-input" maxlength="40" placeholder="发个友善的弹幕见证当下" autocomplete="off">
+          <span class="bili-dm-count" id="biliDmCount">0/40</span>
+          <button type="button" class="bili-dm-send" id="biliDmSend">发送</button>
+        </div>
+      </div>
+      <aside class="player-side" id="playerSide"></aside>
+    </div>
+    <section class="player-info" id="playerInfo"></section>
+  </div>
+</div>
+
+<!-- 设置 -->
+<div class="modal" id="settingsModal" aria-hidden="true">
+  <div class="modal-mask" data-close="settings"></div>
+  <div class="settings-box mx-settings">
+    <div class="settings-head">
+      <div class="settings-title">设置</div>
+      <button class="icon-btn ghost" data-close="settings" title="关闭">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="settings-body">
+      <nav class="settings-nav" id="settingsNav">
+        <button type="button" class="set-tab" data-tab="market">插件市场</button>
+        <button type="button" class="set-tab" data-tab="account">账户与档案</button>
+        <button type="button" class="set-tab active" data-tab="appearance">外观</button>
+        <button type="button" class="set-tab" data-tab="playback">播放</button>
+        <button type="button" class="set-tab" data-tab="danmaku">弹幕</button>
+        <button type="button" class="set-tab" data-tab="search">搜索与历史</button>
+        <button type="button" class="set-tab" data-tab="sources">片源管理</button>
+        <button type="button" class="set-tab" data-tab="music">音乐源</button>
+        <button type="button" class="set-tab" data-tab="download">下载设置</button>
+        <button type="button" class="set-tab" data-tab="network">网络</button>
+        <button type="button" class="set-tab" data-tab="logs">运行日志</button>
+        <button type="button" class="set-tab" data-tab="about">关于</button>
+      </nav>
+      <div class="settings-panels">
+        <div class="settings-panel" data-panel="market">
+          <div class="mk-head"><div><div class="mk-title">插件市场</div><div class="mk-sub">按需安装 · 一键启用 · 直链拉取外部市场源</div></div><button type="button" class="mini-btn ghost" id="mkRefresh">刷新市场</button></div>
+          <div class="mk-pull">
+            <div class="mk-pull-title">直链拉取与市场源</div>
+            <div class="mk-pull-row"><input id="mkUrl" class="set-input" placeholder="输入插件链接、GitHub 仓库地址或市场源 JSON…" maxlength="500"><button type="button" class="mini-btn primary" id="mkPullBtn">拉取安装</button></div>
+            <label class="set-row" style="border-bottom:0;padding-bottom:0"><span><b>自动静默更新</b><small>后台检测已安装插件的新版本并自动更新，不打断正在播放的视频</small></span><input type="checkbox" class="switch" id="setAutoUpdate"></label>
+            <div class="mk-hint">支持：市场清单 JSON（plugins 数组）· TVBox 配置（sites）· 单条 CMS 采集接口地址 · Kazumi 规则 JSON · lx-music 音乐脚本 URL</div>
+          </div>
+          <div class="mk-cats" id="mkCats"></div>
+          <div class="mk-list" id="mkList"><div class="mk-empty">正在加载插件市场…</div></div>
+        </div>
+
+        <!-- 账户与私人档案 -->
+        <div class="settings-panel" data-panel="account">
+          <div class="vault-head">
+            <div class="vault-avatar-wrap">
+              <div class="vault-avatar" id="vaultAvatarPreview"><img src="/icon-256.png" alt="幕星"></div>
+              <label class="vault-avatar-edit" for="vaultAvatarFile" title="更换头像">✎</label>
+              <input type="file" id="vaultAvatarFile" accept="image/*" hidden>
+            </div>
+            <div class="vault-id">
+              <div class="vault-name-row">
+                <input class="set-input" id="vaultUserName" placeholder="给自己起个名字" maxlength="24">
+                <button type="button" class="mini-btn primary" id="vaultSaveProfile">保存</button>
+              </div>
+              <div class="vault-id-hint">名称与头像会随私人档案一起导出</div>
+            </div>
+          </div>
+          <div class="set-group-title">私人档案（跨设备迁移）</div>
+          <p class="vault-desc">把你的收藏、歌单、观看历史、个人资料和<b>所有改动过的设置</b>打包成一个加密文件，换设备时导入即可原地继续。档案带精确导出时间，密码由你设定——<b>忘记密码无法找回，请务必记好</b>。</p>
+          <div class="vault-actions">
+            <button type="button" class="mini-btn primary" id="vaultExportBtn">导出私人档案</button>
+            <button type="button" class="mini-btn ghost" id="vaultImportBtn">导入私人档案</button>
+          </div>
+          <div class="vault-warn">⚠ 这个文件包含你的全部私人数据，<b>切勿丢失、切勿泄露</b>。建议立即备份到网盘或 U 盘。</div>
+          <div class="vault-stats" id="vaultStats">
+            <div class="vault-stat"><b id="vaultStatFav">—</b><span>收藏歌曲</span></div>
+            <div class="vault-stat"><b id="vaultStatPl">—</b><span>自建歌单</span></div>
+            <div class="vault-stat"><b id="vaultStatHis">—</b><span>观看历史</span></div>
+            <div class="vault-stat"><b id="vaultStatSet">—</b><span>设置项</span></div>
+          </div>
+          <div class="vault-status" id="vaultStatus"></div>
+        </div>
+
+        <div class="settings-panel active" data-panel="appearance">
+          <div class="set-group-title">主题</div>
+          <div class="theme-cards">
+            <button type="button" class="theme-card" data-theme-card="dark"><span class="tc-preview tc-dark"></span><b>深色</b><small>默认 · 夜间护眼</small></button>
+            <button type="button" class="theme-card" data-theme-card="light"><span class="tc-preview tc-light"></span><b>白色</b><small>明亮清爽</small></button>
+            <button type="button" class="theme-card" data-theme-card="eva"><span class="tc-preview tc-eva"></span><b>EVA 初号机</b><small>紫黑 + 荧光绿</small></button>
+            <button type="button" class="theme-card" data-theme-card="custom"><span class="tc-preview tc-custom"></span><b>自定义</b><small>自己放图 · 自己调色</small></button>
+          </div>
+          <div class="set-group-title">软件图标风格</div>
+          <div class="icon-style-cards">
+            <button type="button" class="icon-style-card active" data-iconstyle="default"><img src="/icon-256.png" alt=""><b>标准版</b><small>渐变底 · 白字</small></button>
+            <button type="button" class="icon-style-card" data-iconstyle="frost"><img src="/icon-frost.png?v=0.6.9" alt=""><b>毛玻璃</b><small>渐变底 · 磨砂字</small></button>
+            <button type="button" class="icon-style-card" data-iconstyle="liquid"><img src="/icon-liquid.png?v=0.6.9" alt=""><b>液态玻璃</b><small>渐变底 · 折射字</small></button>
+            <button type="button" class="icon-style-card" data-iconstyle="black"><img src="/icon-black.png?v=0.6.9" alt=""><b>纯黑标准</b><small>纯黑底 · 白字</small></button>
+            <button type="button" class="icon-style-card" data-iconstyle="black-frost"><img src="/icon-black-frost.png?v=0.6.9" alt=""><b>纯黑毛玻璃</b><small>纯黑底 · 磨砂字</small></button>
+            <button type="button" class="icon-style-card" data-iconstyle="black-liquid"><img src="/icon-black-liquid.png?v=0.6.9" alt=""><b>纯黑液态玻璃</b><small>纯黑底 · 折射字</small></button>
+          </div>
+          <div class="set-group-title">界面</div>
+          <label class="set-row win-only"><span><b>窗口按钮样式</b><small>右上角关闭 / 最小化 / 最大化：Mac 红绿灯、Windows 原生按钮，或两者都显示。随时可切换</small></span><select class="music-quality-sel" id="setWindowButtons"><option value="win">Windows 原生</option><option value="mac">Mac 红绿灯</option><option value="both">两者都要</option></select></label>
+          <label class="set-row"><span><b>快捷键</b><small>空格播放/暂停 · ←/→ 切歌 · ↑/↓ 音量 · F1 聚焦搜索（输入框内不触发）</small></span><input type="checkbox" class="switch" id="setHotkeys"></label>
+          <label class="set-row"><span><b>切歌淡入淡出</b><small>切歌时音量平滑过渡，避免突兀（0~2000 毫秒）</small></span><input type="range" class="set-range" id="setFadeMs" min="0" max="2000" step="100" value="0"></label>
+          <label class="set-row win-only"><span><b>关闭窗口时</b><small>后台托盘 = 关掉窗口后软件继续在后台运行，点任务栏右下角图标随时打开（推荐）；直接退出 = 彻底关闭</small></span><select class="music-quality-sel" id="setCloseAction"><option value="tray">后台托盘运行</option><option value="quit">直接退出</option></select></label>
+          <label class="set-row"><span><b>频谱柱粗细</b><small>音频显示的柱子宽度，越细越精致，可自己调整（5~40px）</small></span><input type="range" class="set-range" id="setVisualBarWidth" min="5" max="40" value="16"></label>
+          <label class="set-row"><span><b>频谱透明度</b><small>音频显示波形的浓淡，数值越大越明显、越小越淡雅（5~100%）</small></span><input type="range" class="set-range" id="setVisualOpacity" min="5" max="100" value="30"></label>
+          <label class="set-row"><span><b>律动样式</b><small>频谱=灰白细柱高低错落+倒影（默认，参考桌面律动条）；脉冲=彩虹方块+细线；方块=主题色实心柱+倒影；波浪=彩虹纺锤体；跳动=灰白柱原位起伏。全部跟随音量大小，静音归零</small></span><select class="music-quality-sel" id="setVisualMotion"><option value="spectrum">频谱（灰白细柱+倒影）</option><option value="bounce">跳动（灰白柱）</option><option value="pulse">脉冲（彩虹方块）</option><option value="blocks">方块（单色柱+倒影）</option><option value="waves">波浪（彩虹纺锤体）</option></select></label>
+          <label class="set-row"><span><b>10 段均衡器</b><small>自定义音色：低音 / 中音 / 高音逐段调节，可在下方选预设</small></span><input type="checkbox" class="switch" id="setEqOn"></label>
+          <div class="eq-box" id="eqBox">
+            <div class="eq-presets" id="eqPresets"><button type="button" data-eq="flat">平坦</button><button type="button" data-eq="bass">重低音</button><button type="button" data-eq="vocal">人声</button><button type="button" data-eq="rock">摇滚</button><button type="button" data-eq="pop">流行</button><button type="button" data-eq="jazz">爵士</button></div>
+            <div class="eq-sliders" id="eqSliders"></div>
+          </div>
+          <label class="set-row"><span><b>主题色（全局）</b><small>按钮、搜索、选中标签、进度条、强调文字等所有主色，改一次全软件跟着换；留空恢复当前主题默认</small></span><input type="color" class="set-color" id="setThemeAccent" value="#ff6a3d"></label>
+          <label class="set-row"><span><b>主题辅助色</b><small>渐变第二色与高光，留空自动跟随主题色</small></span><input type="color" class="set-color" id="setThemeAccent2" value="#ffb347"></label>
+          <label class="set-row"><span><b>文字颜色</b><small>标题与正文的主文字色，留空恢复主题默认</small></span><input type="color" class="set-color" id="setThemeText" value="#eef0f6"></label>
+          <label class="set-row"><span><b>歌词高亮颜色</b><small>底栏正在播放的歌词与唱片页当前行，独立于主题色，改完立即生效</small></span><input type="color" class="set-color" id="setLyricColor" value="#ff6a3d"></label>
+          <div class="set-inline" style="margin:6px 0 10px"><button type="button" class="mini-btn ghost" id="themeColorReset">恢复主题默认色</button></div>
+          <label class="set-row"><span><b>筛选选中颜色</b><small>「发现」页分类筛选里选中标签的颜色，默认海蓝色，可自己调</small></span><input type="color" class="set-color" id="setFilterColor" value="#2f8cff"></label>
+          <label class="set-row"><span><b>液态玻璃特效</b><small>毛玻璃 + 流动光斑 + 高光描边（可随时开关）</small></span><input type="checkbox" class="switch" id="setLiquid"></label>
+          <label class="set-row"><span><b>性能模式</b><small>轻量：关闭约 60% 装饰动画（滑动回弹/旋转/光斑/高斯模糊，频谱降到 15fps），液态玻璃静态质感保留，NAS 双核也能流畅；自动：NAS 默认轻量、桌面默认完整；完整：全动画</small></span><select class="music-quality-sel" id="setPerf"><option value="auto">自动</option><option value="lite">轻量（省 CPU）</option><option value="full">完整（高性能）</option></select></label>
+          <div class="custom-theme-box" id="customThemeBox">
+            <div class="set-group-title" style="margin-top:0">自定义主题（自己放图 · 自己调色）</div>
+            <div class="ct-row"><span class="ct-label">背景图</span><span class="ct-preview" id="ctBgPrev"></span>
+              <button type="button" class="mini-btn ghost ct-file">上传图片<input type="file" id="ctBgFile" accept="image/png,image/jpeg,image/webp,image/gif"></button>
+              <button type="button" class="mini-btn ghost" id="ctBgClear">清除</button></div>
+            <div class="ct-row"><span class="ct-label">主视觉图</span><span class="ct-preview" id="ctHeroPrev"></span>
+              <button type="button" class="mini-btn ghost ct-file">上传图片<input type="file" id="ctHeroFile" accept="image/png,image/jpeg,image/webp,image/gif"></button>
+              <button type="button" class="mini-btn ghost" id="ctHeroClear">清除</button></div>
+            <div class="ct-hint">背景图铺满整页并自动压暗文字区；主视觉图显示在首页右侧；左侧缩略图即时预览效果。单张不超过 8MB，保存在应用数据目录。</div>
+            <div class="ct-row"><span class="ct-label">背景缩放</span><input type="range" class="ct-range" id="ctBgSize" min="80" max="160" step="5" value="100"><span class="ct-val" id="ctBgSizeVal">100%</span></div>
+            <div class="ct-row"><span class="ct-label">主视觉缩放</span><input type="range" class="ct-range" id="ctHeroSize" min="60" max="140" step="5" value="100"><span class="ct-val" id="ctHeroSizeVal">100%</span></div>
+            <div class="ct-row"><span class="ct-label">背景位置</span><select class="ct-select" id="ctBgPos"><option value="center">居中</option><option value="top">顶部</option><option value="bottom">底部</option></select>
+              <span class="ct-label" style="width:auto">主视觉位置</span><select class="ct-select" id="ctHeroPos"><option value="center">居中</option><option value="top">顶部</option><option value="bottom">底部</option></select></div>
+
+            <div class="ct-row"><span class="ct-label">底部明暗</span><div class="ct-base"><button type="button" data-ctbase="dark">深色</button><button type="button" data-ctbase="light">浅色</button></div>
+              <span class="ct-label" style="width:auto">调色</span><div class="ct-colors"><label class="ct-color">主色<input type="color" id="ctAccent"></label><label class="ct-color">辅色<input type="color" id="ctAccent2"></label></div></div>
+            <div class="ct-row"><span class="ct-label">预设配色</span><div class="ct-presets" id="ctPresets">
+              <button type="button" class="ct-preset" data-accent="#7c5cff" data-accent2="#22d3ee"><i style="background:#7c5cff"></i><i style="background:#22d3ee"></i>赛博紫</button>
+              <button type="button" class="ct-preset" data-accent="#ff6a3d" data-accent2="#ffb347"><i style="background:#ff6a3d"></i><i style="background:#ffb347"></i>落日橙</button>
+              <button type="button" class="ct-preset" data-accent="#10b981" data-accent2="#38bdf8"><i style="background:#10b981"></i><i style="background:#38bdf8"></i>薄荷绿</button>
+              <button type="button" class="ct-preset" data-accent="#9cff2e" data-accent2="#b14cff"><i style="background:#9cff2e"></i><i style="background:#b14cff"></i>初号机</button>
+              <button type="button" class="ct-preset" data-accent="#e879a6" data-accent2="#f9a8d4"><i style="background:#e879a6"></i><i style="background:#f9a8d4"></i>樱花粉</button>
+            </div></div>
+          </div>
+          <div class="set-group-title">首页标语</div>
+          <div class="set-col">
+            <label class="set-label">标语内容 <small>每行一条，首页随机轮播显示；改成你喜欢的句子即可</small></label>
+            <textarea id="setSlogans" class="set-input set-textarea" rows="5" placeholder="把片源，收进一个港湾&#10;夜空中最亮的星"></textarea>
+          </div>
+          <div class="set-actions">
+            <button type="button" class="mini-btn primary" id="sloganSaveBtn">保存标语</button>
+            <button type="button" class="mini-btn ghost" id="sloganResetBtn">恢复默认</button>
+          </div>
+          <label class="set-row"><span><b>紧凑模式</b><small>更小的卡片间距，同屏显示更多内容</small></span><input type="checkbox" class="switch" id="setCompact"></label>
+          <label class="set-row"><span><b>减少动效</b><small>关闭大部分过渡与动画，低配设备更流畅</small></span><input type="checkbox" class="switch" id="setNoAnim"></label>
+        </div>
+
+        <div class="settings-panel" data-panel="playback">
+          <label class="set-row"><span><b>打开即可播放</b><small>点击剧集后自动开始播放</small></span><input type="checkbox" class="switch" id="setAutoplay"></label>
+          <label class="set-row"><span><b>记忆播放进度</b><small>同一视频再次打开时从上次位置继续</small></span><input type="checkbox" class="switch" id="setResume"></label>
+          <label class="set-row"><span><b>记忆音量</b><small>记住上次的播放器音量</small></span><input type="checkbox" class="switch" id="setRememberVol"></label>
+          <label class="set-row"><span><b>播放失败自动换源</b><small>播放出错或长时间卡在缓冲时，自动切到下一条能用的线路 / 片源，不用退出播放器（默认开启）</small></span><input type="checkbox" class="switch" id="setAutoSwitchSource"></label>
+          <label class="set-row"><span><b>跳过片头</b><small>播放页显示「跳过片头」按钮，点击后跳到设定的秒数</small></span><input type="checkbox" class="switch" id="setSkipIntro"></label>
+          <label class="set-row"><span><b>片头时长（秒）</b><small>点「跳过片头」时跳转的位置，默认 90 秒</small></span><input type="number" class="set-input" id="setSkipIntroSec" min="5" max="600" value="90"></label>
+          <label class="set-row"><span><b>自动换源范围</b><small>只换线路 = 仅在当前片源里换播放线路；线路 + 片源 = 线路试完再换其他片源</small></span><select class="music-quality-sel" id="setAutoSwitchScope"><option value="all">线路 + 片源</option><option value="group">只换线路</option></select></label>
+          <label class="set-row"><span><b>硬件加速（GPU 解码）</b><small>调用显卡进行视频解码与合成：浏览器端自动启用，Windows 启动脚本附带 GPU 加速参数</small></span><input type="checkbox" class="switch" id="setHwAccel"></label>
+          <div class="dl-ffmpeg-state" id="hwState" style="margin-top:8px">正在检测硬件加速能力…</div>
+          <div class="set-group-title">下载加速</div>
+          <p class="set-note">HLS 视频采用 8 线程并发分片下载，速度取决于源站带宽；ffmpeg 可用时自动无损转封装为 MP4（不重新编码）。同时下载任务数在「下载设置」中调整。</p>
+        </div>
+
+        <div class="settings-panel" data-panel="danmaku">
+          <label class="set-row"><span><b>启用弹幕</b><small>播放视频时在画面上叠加弹幕（对标 B 站）</small></span><input type="checkbox" class="switch" id="setDanmakuOn"></label>
+          <label class="set-row col"><span><b>弹幕 API 地址</b><small>留空自动使用内置公开源；也可填自建 danmu_api / dandanplay 地址（优先）</small></span><input class="set-input" id="setDanmakuApi" placeholder="留空 = 内置公开源（danmu.api.tangbai.cc）" maxlength="300"></label>
+          <label class="set-row"><span><b>防挡字幕</b><small>滚动弹幕避开画面下方字幕区（B 站默认开启）</small></span><input type="checkbox" class="switch" id="setDmAntiBlock"></label>
+          <label class="set-row"><span><b>弹幕描边</b><small>描边=细黑边（B 站默认）；阴影=柔和；无=纯文字</small></span><select class="music-quality-sel" id="setDmStroke"><option value="stroke">描边（B 站）</option><option value="shadow">阴影</option><option value="none">无描边</option></select></label>
+          <label class="set-row"><span><b>弹幕类型</b><small>只显示指定类型；不挡字幕可选「仅顶部」</small></span><select class="music-quality-sel" id="setDmFilter"><option value="all">全部</option><option value="scroll">仅滚动</option><option value="top">仅顶部</option><option value="bottom">仅底部</option></select></label>
+          <label class="set-row col"><span><b>不透明度 <em id="valDmOpacity">90%</em></b></span><input type="range" id="setDmOpacity" min="20" max="100" step="5" value="90"></label>
+          <label class="set-row col"><span><b>字号 <em id="valDmSize">25px</em></b></span><input type="range" id="setDmSize" min="14" max="40" step="1" value="25"></label>
+          <label class="set-row col"><span><b>速度 <em id="valDmSpeed">1.0x</em></b></span><input type="range" id="setDmSpeed" min="50" max="200" step="10" value="100"></label>
+          <label class="set-row col"><span><b>显示区域 <em id="valDmArea">100%</em></b></span><input type="range" id="setDmArea" min="20" max="100" step="10" value="100"></label>
+          <label class="set-row col"><span><b>屏蔽词</b><small>多个词用逗号分隔</small></span><input class="set-input" id="setDmBlock" placeholder="剧透,广告" maxlength="200"></label>
+          <p class="set-note">默认内置公开弹幕源（kazumi 同款 danmu_api 协议），无需自建即可加载；国产剧/冷门片库可能无弹幕。想要更全的源可自建 <b>danmu_api</b> 后填入上方地址。</p>
+        </div>
+
+        <div class="settings-panel" data-panel="search">
+          <label class="set-row"><span><b>搜索结果合并去重</b><small>同名同年作品自动合并为一个卡片（默认开启）</small></span><input type="checkbox" class="switch" checked disabled></label>
+          <label class="set-row"><span><b>搜索缓存</b><small>同一关键词短时间内重复搜索直接返回缓存（默认开启）</small></span><input type="checkbox" class="switch" checked disabled></label>
+          <div class="set-group-title">本地记录</div>
+          <div class="set-inline">
+            <button type="button" class="mini-btn ghost" id="clearVideoHistory">清空影视搜索历史</button>
+            <button type="button" class="mini-btn ghost" id="clearMusicHistory">清空音乐搜索历史</button>
+          </div>
+        </div>
+
+        <div class="settings-panel" data-panel="sources">
+          <div class="src-list" id="srcList"></div>
+          <div class="src-form-wrap">
+            <div class="form-title" id="srcFormTitle">添加片源</div>
+            <form id="srcForm" class="form-grid">
+              <input type="hidden" id="srcId">
+              <label>名称<input id="srcName" placeholder="例如：XX资源站" maxlength="30" required></label>
+              <label>类型
+                <select id="srcType">
+                  <option value="cms">苹果CMS 采集接口（CMS v10）</option>
+                  <option value="json">通用 JSON 接口</option>
+                </select>
+              </label>
+              <label class="span2">API 地址<input id="srcApi" placeholder="http://example.com/api.php/provide/vod/" required></label>
+              <label class="span2">请求头（可选，每行一个，如 Referer: https://xxx.com/）<textarea id="srcHeaders" rows="2" placeholder="User-Agent: …"></textarea></label>
+              <div class="form-actions span2">
+                <button type="button" class="mini-btn ghost" id="srcTestBtn">测试连接</button>
+                <span class="test-result" id="srcTestResult"></span>
+                <span class="flex-spacer"></span>
+                <button type="button" class="mini-btn ghost" id="srcResetBtn">清空</button>
+                <button type="submit" class="mini-btn primary" id="srcSaveBtn">保存片源</button>
+              </div>
+            </form>
+          </div>
+          <div class="src-form-wrap kz-wrap">
+            <div class="form-title">导入 Kazumi 规则（番剧 / 动漫源）</div>
+            <p class="kz-hint">兼容开源项目 Kazumi 的规则库（KazumiRules）。支持 XPath 模式与 JSON 接口模式的规则，导入后会像普通片源一样参与聚合搜索、播放与下载。部分站点可能因反爬或需要浏览器环境而失败。</p>
+            <div class="kz-quick">
+              <button type="button" class="mini-btn ghost" id="kzLoadBtn">加载官方规则列表</button>
+              <span class="test-result" id="kzStatus"></span>
+            </div>
+            <div class="kz-registry" id="kzRegistry"></div>
+            <div class="form-grid">
+              <label class="span2">粘贴规则 JSON
+                <textarea id="kzRaw" rows="2" placeholder='{"api":"5","name":"...","baseURL":"...","searchURL":"...@keyword","searchList":"...","searchName":"...","searchResult":"...","chapterRoads":"...","chapterResult":"..."}'></textarea>
+              </label>
+              <div class="form-actions span2">
+                <input id="kzName" class="kz-name-input" placeholder="或填规则名，如 AGE / Fantuan" maxlength="40">
+                <button type="button" class="mini-btn ghost" id="kzImportNameBtn">按名称导入</button>
+                <span class="flex-spacer"></span>
+                <button type="button" class="mini-btn primary" id="kzImportRawBtn">导入 JSON</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-panel" data-panel="music">
+          <p class="set-note">音乐源使用 lx-music 自定义源脚本（.js）：已内置 <b>星海音乐源</b>（主）、<b>野花</b> 与 <b>非常刀</b>（备用），支持网易云 / QQ / 酷我 / 酷狗 / 咪咕 等平台的播放地址解析。也可以从外部 URL 安装更多脚本。</p>
+          <label class="set-row"><span><b>音乐源自动更新</b><small>后台定时检查星海 / 野花等脚本的新版本，自动下载替换并重载（更新地址取自脚本上报或音乐源管理里手动填写）</small></span><input type="checkbox" class="switch" id="setMusicAutoUpdate"></label>
+          <label class="set-row col"><span><b>网易云搜索 API（可选）</b><small>网易云官方搜索常被风控挡住；填入自建 NeteaseCloudMusicApi 地址（例如 http://127.0.0.1:3000），网易云歌单就能正常搜歌</small></span><input class="set-input" id="setWySearchApi" placeholder="http://127.0.0.1:3000" maxlength="300"></label>
+          <label class="set-row col"><span><b>酷狗评论 API（可选）</b><small>网易云 / QQ / 酷我评论已内置直连；酷狗官方评论域名已下线，填入自建 KuGouMusicApi 服务地址后即可读取酷狗评论</small></span><input class="set-input" id="setKugouCommentApi" placeholder="http://192.168.1.x:3000" maxlength="300"></label>
+          <label class="set-row col"><span><b>PanSou 网盘搜索地址（可选）</b><small>填 https://pansou.app 或自建服务地址（如 http://192.168.1.x:8888）；需在插件库启用「网盘搜索 PanSou」后生效，留空不接入。公开站可能限流，建议自建</small></span><input class="set-input" id="setPansouApi" placeholder="https://pansou.app" maxlength="300"></label>
+          <div class="set-inline">
+            <button type="button" class="mini-btn primary" id="openMusicSourcesFromSettings">打开音乐源管理</button>
+            <button type="button" class="mini-btn" id="saveWySearchApi">保存网易云 API</button>
+            <button type="button" class="mini-btn" id="saveKugouCommentApi">保存评论 API</button>
+            <button type="button" class="mini-btn" id="savePansouApi">保存 PanSou</button>
+            <button type="button" class="mini-btn" id="scrapeMusicTags" title="扫描下载目录的音频文件，批量补歌词与封面">刮削本地音乐标签</button>
+          </div>
+        </div>
+
+        <div class="settings-panel" data-panel="download">
+          <form id="dlSettingsForm" class="form-grid single">
+            <label>下载保存目录（NAS 上的绝对路径，对应容器内挂载目录）<input id="setDir" placeholder="/downloads"></label>
+            <label>同时下载任务数
+              <select id="setConcurrent">
+                <option value="1">1 个</option><option value="2">2 个</option><option value="3">3 个</option><option value="4">4 个</option>
+              </select>
+            </label>
+            <label>ffmpeg 路径（留空使用默认）<input id="setFfmpeg" placeholder="ffmpeg"></label>
+            <div class="dl-ffmpeg-state" id="setFfmpegState"></div>
+            <div class="form-actions">
+              <span class="flex-spacer"></span>
+              <button type="button" class="mini-btn ghost" id="setOpenDir">打开下载文件夹</button><button type="submit" class="mini-btn primary">保存设置</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="settings-panel" data-panel="network">
+          <div class="set-group-title" style="margin-top:0">加速外部源网络配置</div>
+          <div class="set-col">
+            <label class="set-label">GitHub 加速源 <small>每行一个，按填写顺序优先于默认加速源（拉取插件 / 规则 / 更新时使用）</small></label>
+            <textarea id="setGhMirrors" class="set-input set-textarea" rows="4" placeholder="https://gh-proxy.com&#10;https://gh-proxy.org&#10;https://edgeone.gh-proxy.org&#10;https://hk.gh-proxy.org"></textarea>
+          </div>
+          <div class="set-col">
+            <label class="set-label">HTTP / SOCKS 代理 <small>支持 http://、https://、socks4://、socks5://；留空则直连（或使用环境变量 HTTPS_PROXY）</small></label>
+            <input id="setProxyUrl" class="set-input" placeholder="http://127.0.0.1:7890 或 socks5://127.0.0.1:1080" autocomplete="off">
+          </div>
+          <div class="set-col">
+            <label class="set-label">GitHub Access Token <small>可选，提升 GitHub API 配额；已保存时留空表示不修改</small></label>
+            <input id="setGhToken" class="set-input" type="password" placeholder="ghp_xxxxxxxx（可选）" autocomplete="off">
+          </div>
+          <div class="set-actions">
+            <button type="button" class="mini-btn primary" id="netSaveBtn">保存并应用</button>
+            <button type="button" class="mini-btn ghost" id="netTestBtn">测试连通性</button>
+          </div>
+          <div class="dl-ffmpeg-state" id="netState">正在读取网络状态…</div>
+          <p class="set-note" style="margin-top:10px">幕星 MX 的所有外部请求都由服务端（NAS / 本机）发出。播放与下载都经过本机服务代理转发，浏览器端无需任何插件。</p>
+        </div>
+
+        <div class="settings-panel" data-panel="logs">
+          <div class="mk-head"><div><div class="mk-title">运行日志</div><div class="mk-sub">记录崩溃、播放失败、下载失败、源异常，方便定位问题</div></div>
+            <div class="log-actions"><button type="button" class="mini-btn ghost" id="logRefresh">刷新</button><button type="button" class="mini-btn ghost" id="logClear">清空</button></div></div>
+          <div class="log-path" id="logPath">日志文件：data/logs/app.log</div>
+          <div class="log-list" id="logList"><div class="mk-empty">正在读取日志…</div></div>
+        </div>
+        <div class="settings-panel" data-panel="about">
+          <div class="about-top">
+            <span class="about-logo"><img id="aboutLogo" src="/icon-256.png" alt=""></span>
+            <div><b>幕星 MX</b><small>把片源，收进一个港湾</small></div>
+            <span class="about-ver" id="aboutVer">v0.6.9</span>
+          </div>
+          <div class="about-kv"><span>软件版本</span><b id="aboutVerKv">v0.6.9</b></div>
+          <div class="about-kv"><span>上次更新</span><b id="aboutUpdated">2026-12-18</b></div>
+          <div class="about-kv"><span>音乐数据</span><b>来自 星海音乐 · LX Music</b></div>
+          <div class="about-author">
+            <img class="about-avatar" src="/author-avatar.jpg?v=0.6.9" alt="作者头像">
+            <div class="about-author-info">
+              <span class="about-author-name"><a href="https://space.bilibili.com/3493080021863131" target="_blank" rel="noopener">@我真卜是萝莉控</a></span>
+              <span class="about-author-sub"><a href="https://message.bilibili.com/#/whisper/mid3493080021863131" target="_blank" rel="noopener" class="about-feedback">问题反馈 · B站私信 ↗</a></span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<!-- 音乐源管理 -->
+<div class="modal" id="musicSourceModal" aria-hidden="true">
+  <div class="modal-mask" data-close="musicSource"></div>
+  <div class="settings-box ms-box">
+    <div class="settings-head">
+      <div class="settings-title">音乐源管理</div>
+      <button class="icon-btn ghost" data-close="musicSource" title="关闭">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="settings-panel active">
+      <p class="kz-hint">音乐源使用 lx-music 自定义源脚本格式（.js）。已内置星海、野花、非常刀，也可以从外部 URL 安装新脚本，或把脚本文件放进 <code>music-sources/</code> 目录。</p>
+      <div class="set-inline" style="justify-content:space-between;align-items:center;margin:10px 0 4px">
+        <span class="set-note" style="margin:0">音乐源支持自动更新：脚本上报或手动填写更新地址后，后台每 3 小时检查一次，发现新版本自动替换并重载。</span>
+        <button type="button" class="mini-btn primary" id="musicCheckUpdatesBtn">立即检查更新</button>
+      </div>
+      <div class="test-result" id="musicUpdateMsg"></div>
+      <div class="src-list" id="musicSrcList"></div>
+      <div class="src-form-wrap">
+        <div class="form-title">从外部 URL 安装</div>
+        <div class="form-grid">
+          <label class="span2">脚本地址
+            <input id="musicSrcUrl" placeholder="https://.../xinghai-music-source.js" maxlength="500">
+          </label>
+          <div class="form-actions span2">
+            <span class="test-result" id="musicSrcMsg"></span>
+            <span class="flex-spacer"></span>
+            <button type="button" class="mini-btn primary" id="musicSrcUrlBtn">下载并安装</button>
+          </div>
+        </div>
+      </div>
+      <div class="src-form-wrap">
+        <div class="form-title">本地导入（.js 文件）</div>
+        <div class="form-actions span2">
+          <span class="test-result" id="musicLocalMsg"></span>
+          <span class="flex-spacer"></span>
+          <input type="file" id="musicLocalFile" accept=".js,application/javascript,text/javascript" multiple hidden>
+          <button type="button" class="mini-btn primary" id="musicLocalBtn">选择并安装</button>
+        </div>
+        <p class="kz-hint" style="margin:6px 0 0">从电脑里选一个 lx-music 格式的 .js 音源脚本，导入后自动启用并生效；可多选批量导入。文件只保存在本机/NAS，不会外传。</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 导入私人档案弹窗 -->
+<div class="modal" id="vaultImportModal" aria-hidden="true">
+  <div class="modal-mask" data-close="vault"></div>
+  <div class="vault-modal">
+    <div class="vault-modal-head">
+      <div class="vault-modal-title"><span class="vault-modal-ico">⇩</span><div><h3>导入私人档案</h3><small>从另一台设备迁移你的收藏、歌单与设置</small></div></div>
+      <button type="button" class="icon-btn ghost vault-close" data-close="vault" title="关闭"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    </div>
+    <div class="vault-steps"><span class="vault-step-ind active" id="vaultInd1">1 选择档案</span><span class="vault-step-line"></span><span class="vault-step-ind" id="vaultInd2">2 预览确认</span></div>
+    <div class="vault-step" id="vaultStepFile">
+      <label class="vault-file-drop" for="vaultFileInput" id="vaultFileDrop">
+        <span class="vault-file-ico">📁</span>
+        <b id="vaultFileLabel">点击选择 .mxvault 档案文件</b>
+        <small>档案来自另一台设备的「导出私人档案」</small>
+      </label>
+      <input type="file" id="vaultFileInput" accept=".mxvault" hidden>
+      <label class="vault-field"><span>档案密码</span><input type="password" id="vaultPwdInput" class="set-input" placeholder="输入导出时设置的密码" autocomplete="off"></label>
+      <div class="vault-tip">🔒 档案经过加密，密码错误将无法读取；忘记密码无法找回。</div>
+      <div class="vault-actions"><button type="button" class="mini-btn primary" id="vaultInspectBtn">读取并预览 →</button></div>
+    </div>
+    <div class="vault-step" id="vaultStepPreview" hidden>
+      <div class="vault-preview" id="vaultPreview"></div>
+      <div class="vault-section-title">冲突处理</div>
+      <div class="vault-section-sub">新设备已有数据，请选择每一项如何处理</div>
+      <div class="vault-decisions" id="vaultDecisions"></div>
+      <div class="vault-actions"><button type="button" class="mini-btn ghost" id="vaultBackBtn">← 返回</button><button type="button" class="mini-btn primary" id="vaultApplyBtn">确认导入</button></div>
+    </div>
+    <div class="vault-msg" id="vaultMsg"></div>
+  </div>
+</div>
+
+<script src="/vendor/hls.min.js"></script>
+<script src="/app.js?v=0.6.9"></script>
+</body>
+</html>

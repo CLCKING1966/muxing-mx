@@ -1,0 +1,24 @@
+services:
+  muxing:
+    build:
+      context: .
+      args:
+        # 国内拉取 node 镜像慢时，可改成：docker.m.daocloud.io/library/node:22-alpine
+        NODE_IMAGE: node:22-alpine
+    image: muxing:latest
+    container_name: muxing
+    restart: unless-stopped
+    ports:
+      - "8787:8787"          # 左侧 8787 可改成你想用的端口
+    # 运行内存上限：默认 2G，最大 8G（NAS 双核建议 1g~2g，可改 1g/2g/3g/4g/6g/8g）
+    mem_limit: ${MX_MEM:-2g}
+    environment:
+      - TZ=Asia/Shanghai
+      - DOWNLOAD_DIR=/downloads
+    volumes:
+      # 片源配置（sources.json），更新容器不丢
+      - ./config:/app/config
+      # 任务记录 / 设置
+      - ./data:/app/data
+      # 下载的视频会出现在这里，左侧路径改成 NAS 上你想要的目录
+      - ./downloads:/downloads

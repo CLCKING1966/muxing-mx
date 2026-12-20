@@ -1,0 +1,770 @@
+[
+  {
+    "id": "dp-main",
+    "name": "懂片帝(dongpian16)",
+    "api": "https://dongpian16.com",
+    "type": "dongpian",
+    "enabled": true,
+    "primary": false,
+    "createdAt": 1797470000000
+  },
+  {
+    "id": "kanju-main",
+    "name": "看剧AI(kanju)",
+    "api": "https://kanju.ai",
+    "type": "dongpian",
+    "enabled": true,
+    "primary": false,
+    "createdAt": 1797510000002,
+    "note": "签名待适配，暂禁用"
+  },
+  {
+    "id": "dp6-main",
+    "name": "懂片帝(dongpian6)",
+    "api": "https://dongpian6.com",
+    "type": "dongpian",
+    "enabled": true,
+    "primary": false,
+    "createdAt": 1797510000001
+  },
+  {
+    "id": "m-jianan",
+    "name": "建安(小马)",
+    "api": "http://154.219.117.232:9981/jacloudapi.php/provide/vod",
+    "type": "cms",
+    "enabled": true,
+    "createdAt": 1797352538537
+  },
+  {
+    "id": "m-hongniu",
+    "name": "红牛(4K)",
+    "api": "https://www.hongniuzy2.com/api.php/provide/vod/",
+    "type": "cms",
+    "enabled": true,
+    "createdAt": 1797352538537
+  },
+  {
+    "id": "m-juliang",
+    "name": "巨量(25175)",
+    "api": "https://api.juliang.live/api/provide/vod/",
+    "type": "cms",
+    "enabled": true,
+    "createdAt": 1797352538537
+  },
+  {
+    "id": "m-360zz",
+    "name": "360资源ZZ(25175)",
+    "api": "https://360zyzz.com/api.php/provide/vod",
+    "type": "cms",
+    "enabled": true,
+    "createdAt": 1797352538537
+  },
+  {
+    "id": "m-bf2",
+    "name": "暴风2(25175)",
+    "api": "https://bf.xoxowin86cisyap.com/api.php/provide/vod",
+    "type": "cms",
+    "enabled": true,
+    "createdAt": 1797352538537
+  },
+  {
+    "id": "m-155",
+    "name": "155资源(25175)",
+    "api": "https://155api.com/api.php/provide/vod/",
+    "type": "cms",
+    "enabled": true,
+    "createdAt": 1797352538537
+  },
+  {
+    "id": "m-huya",
+    "name": "虎牙(25175)",
+    "api": "https://www.huyaapi.com/api.php/provide/vod/from/hym3u8",
+    "type": "cms",
+    "enabled": true,
+    "createdAt": 1797352538537
+  },
+  {
+    "id": "m-subo",
+    "name": "速播(25175)",
+    "api": "https://subocj.com/api.php/provide/vod/",
+    "type": "cms",
+    "enabled": true,
+    "createdAt": 1797352538537
+  },
+  {
+    "id": "m-qilin",
+    "name": "麒麟(25175)",
+    "api": "https://www.qlys.cc/api.php/provide/vod/",
+    "type": "cms",
+    "enabled": true,
+    "createdAt": 1797352538537
+  },
+  {
+    "id": "m-ffzy",
+    "name": "非凡(小马)",
+    "api": "https://ffzy.tv/api.php/provide/vod/",
+    "type": "cms",
+    "enabled": true,
+    "createdAt": 1797352538537
+  },
+  {
+    "id": "m-taopian",
+    "name": "淘片(老刘备)",
+    "api": "https://taopianapi.com/cjapi/mc/vod/json.html",
+    "type": "cms",
+    "enabled": true,
+    "createdAt": 1797352538537
+  },
+  {
+    "id": "m-modu",
+    "name": "魔都(25175)",
+    "api": "https://caiji.moduapi.cc/api.php/provide/vod/",
+    "type": "cms",
+    "enabled": true,
+    "createdAt": 1797352538537
+  },
+  {
+    "id": "1fa65814-9ad5-4d2b-b8e4-d25ddb87b292",
+    "name": "Fantuan",
+    "api": "https://acgfta.com/anime/search?q=@keyword",
+    "type": "kazumi",
+    "enabled": true,
+    "rule": {
+      "api": "5",
+      "type": "anime",
+      "name": "Fantuan",
+      "version": "3.0",
+      "muliSources": true,
+      "useWebview": true,
+      "useNativePlayer": true,
+      "usePost": false,
+      "useLegacyParser": false,
+      "adBlocker": true,
+      "userAgent": "",
+      "baseURL": "https://acgfta.com/",
+      "searchURL": "https://acgfta.com/anime/search?q=@keyword",
+      "searchList": "//div[contains(@class,'ft-poster')]",
+      "searchName": "//a",
+      "searchResult": "//a",
+      "chapterRoads": "//div[contains(@class,'ft-ep-pane')]",
+      "chapterResult": "//a",
+      "referer": "",
+      "searchMode": "xpath",
+      "chapterMode": "xpath",
+      "antiCrawlerConfig": {
+        "enabled": false,
+        "captchaType": 1,
+        "captchaImage": "",
+        "captchaInput": "",
+        "captchaButton": "",
+        "captchaDetectType": 1,
+        "captchaDetectValue": "",
+        "captchaScript": ""
+      }
+    },
+    "createdAt": 1797346466971
+  },
+  {
+    "id": "panda-ffzy",
+    "name": "非凡资源(PandaTv)",
+    "api": "https://api.ffzyapi.com/api.php/provide/vod/",
+    "type": "cms",
+    "enabled": true,
+    "createdAt": 1797347922030,
+    "primary": true
+  },
+  {
+    "id": "panda-ukzy",
+    "name": "U酷资源(PandaTv)",
+    "api": "https://api.ukuapi88.com/api.php/provide/vod/",
+    "type": "cms",
+    "enabled": true,
+    "createdAt": 1797347922030,
+    "primary": true
+  },
+  {
+    "id": "panda-guangsu",
+    "name": "光速资源(PandaTv)",
+    "api": "https://api.guangsuapi.com/api.php/provide/vod/",
+    "type": "cms",
+    "enabled": true,
+    "createdAt": 1797347922030,
+    "primary": true
+  },
+  {
+    "id": "panda-wujin",
+    "name": "无尽资源(PandaTv)",
+    "api": "https://api.wujinapi.com/api.php/provide/vod/",
+    "type": "cms",
+    "enabled": true,
+    "createdAt": 1797347922030,
+    "primary": true
+  },
+  {
+    "id": "panda-360zy",
+    "name": "360资源(PandaTv)",
+    "api": "https://360zy.com/api.php/provide/vod/",
+    "type": "cms",
+    "enabled": true,
+    "createdAt": 1797347922030,
+    "primary": true
+  },
+  {
+    "id": "cupfox",
+    "name": "茶杯狐(备用)",
+    "api": "https://www.cupfox.in/",
+    "type": "cupfox",
+    "enabled": true,
+    "createdAt": 1797347922030
+  },
+  {
+    "id": "kz-7sefun",
+    "name": "7sefun",
+    "api": "https://www.7sefun.top/vodsearch/-------------.html?wd=@keyword",
+    "type": "kazumi",
+    "enabled": true,
+    "rule": {
+      "api": "4",
+      "type": "anime",
+      "name": "7sefun",
+      "version": "1.3",
+      "muliSources": true,
+      "useWebview": true,
+      "useNativePlayer": true,
+      "userAgent": "",
+      "baseURL": "https://www.7sefun.top/",
+      "searchURL": "https://www.7sefun.top/vodsearch/-------------.html?wd=@keyword",
+      "searchList": "//div[2]/div[2]/div[2]/div[2]/div",
+      "searchName": "//div[2]/text()",
+      "searchResult": "//a",
+      "chapterRoads": "//div[2]/div[2]/div[2]/div/div[2]/div[1]//div",
+      "chapterResult": "//a"
+    },
+    "createdAt": 1797348776281
+  },
+  {
+    "id": "kz-AGE",
+    "name": "AGE",
+    "api": "https://www.agedm.io/search?query=@keyword",
+    "type": "kazumi",
+    "enabled": true,
+    "rule": {
+      "api": "5",
+      "type": "anime",
+      "name": "AGE",
+      "version": "1.6",
+      "muliSources": true,
+      "adBlocker": true,
+      "useWebview": true,
+      "useNativePlayer": true,
+      "userAgent": "",
+      "baseURL": "https://www.agedm.io/",
+      "searchURL": "https://www.agedm.io/search?query=@keyword",
+      "searchList": "//div[2]/div/section/div/div/div/div",
+      "searchName": "//div/div[2]/h5/a",
+      "searchResult": "//div/div[2]/h5/a",
+      "chapterRoads": "//div[2]/div/section/div/div[2]/div[2]/div[2]/div",
+      "chapterResult": "//ul/li/a"
+    },
+    "createdAt": 1797348776495
+  },
+  {
+    "id": "kz-dalvdm",
+    "name": "dalvdm",
+    "api": "https://www.sbdl.cc/",
+    "type": "kazumi",
+    "enabled": true,
+    "rule": {
+      "api": "9",
+      "type": "anime",
+      "name": "dalvdm",
+      "version": "1.2",
+      "muliSources": true,
+      "useWebview": true,
+      "useNativePlayer": true,
+      "usePost": false,
+      "useLegacyParser": false,
+      "adBlocker": true,
+      "userAgent": "",
+      "baseURL": "https://www.sbdl.cc/",
+      "searchURL": "",
+      "searchMode": "api",
+      "chapterMode": "xpath",
+      "searchApiConfig": {
+        "request": {
+          "method": "GET",
+          "url": "https://www.sbdl.cc/index.php/ajax/suggest",
+          "query": {
+            "mid": "1",
+            "wd": "@keyword"
+          }
+        },
+        "listPath": "$.list[*]",
+        "namePath": "$.name",
+        "sourcePath": "$.id",
+        "sourceTemplate": "https://www.sbdl.cc/index.php/vod/detail/id/@source.html"
+      },
+      "searchList": "",
+      "searchName": "",
+      "searchResult": "",
+      "chapterRoads": "//div[starts-with(@id, 'playlist')][contains(@class, 'lists-box')]",
+      "chapterResult": ".//a[contains(@href, '/index.php/vod/play/')]",
+      "referer": ""
+    },
+    "createdAt": 1797348777064
+  },
+  {
+    "id": "kz-DM84",
+    "name": "DM84",
+    "api": "https://dm84.top/s----------.html?wd=@keyword",
+    "type": "kazumi",
+    "enabled": true,
+    "rule": {
+      "api": "5",
+      "type": "anime",
+      "name": "DM84",
+      "version": "1.5",
+      "muliSources": true,
+      "useWebview": true,
+      "useNativePlayer": true,
+      "userAgent": "",
+      "adBlocker": true,
+      "baseURL": "https://dm84.top/",
+      "searchURL": "https://dm84.top/s----------.html?wd=@keyword",
+      "searchList": "//ul[@class='v_list']/li",
+      "searchName": "//a[@class='title']",
+      "searchResult": "//a[@class='title']",
+      "chapterRoads": "//div[@id='play_list']/ul",
+      "chapterResult": "//a[text()='1']/parent::li/a | //a[text()='1']/parent::li/following-sibling::li/a | //a[text()='1']/parent::li/preceding-sibling::li/a | //li/a"
+    },
+    "createdAt": 1797348777271
+  },
+  {
+    "id": "kz-giriGiriLove",
+    "name": "giriGiriLove",
+    "api": "https://ani.girigirilove.com",
+    "type": "kazumi",
+    "enabled": true,
+    "rule": {
+      "api": "9",
+      "type": "anime",
+      "name": "giriGiriLove",
+      "version": "2.7",
+      "muliSources": true,
+      "useWebview": true,
+      "useNativePlayer": true,
+      "usePost": false,
+      "useLegacyParser": false,
+      "adBlocker": false,
+      "userAgent": "",
+      "baseURL": "https://ani.girigirilove.com",
+      "searchMode": "api",
+      "chapterMode": "api",
+      "searchApiConfig": {
+        "request": {
+          "method": "GET",
+          "url": "https://m3u8.girigirilove.com/api.php/Vod/get_list",
+          "query": {
+            "vod_name": "@keyword",
+            "offset": "0",
+            "limit": "24"
+          }
+        },
+        "listPath": "$.info.rows[*]",
+        "namePath": "$.vod_name",
+        "sourcePath": "$.vod_id",
+        "sourceTemplate": ""
+      },
+      "chapterApiConfig": {
+        "request": {
+          "method": "GET",
+          "url": "https://m3u8.girigirilove.com/api.php/Vod/get_detail",
+          "query": {
+            "vod_id": "@source"
+          }
+        },
+        "format": "delimited",
+        "roadNamesPath": "$.info.vod_play_from",
+        "roadEpisodesPath": "$.info.vod_play_url",
+        "roadSeparator": "$$$",
+        "episodeSeparator": "#",
+        "fieldSeparator": "$",
+        "episodePage": {
+          "url": "https://pl.girigirilove.com/addons/aplyer/atom.php",
+          "query": {
+            "key": "0",
+            "url": "@episodeUrl"
+          }
+        }
+      },
+      "searchURL": "",
+      "searchList": "",
+      "searchName": "",
+      "searchResult": "",
+      "chapterRoads": "",
+      "chapterResult": "",
+      "referer": ""
+    },
+    "createdAt": 1797348777837
+  },
+  {
+    "id": "kz-LMM",
+    "name": "LMM",
+    "api": "https://www.lmm21.com/vod/search.html?wd=@keyword",
+    "type": "kazumi",
+    "enabled": true,
+    "rule": {
+      "api": "7",
+      "type": "anime",
+      "name": "LMM",
+      "version": "2.7",
+      "muliSources": true,
+      "useWebview": true,
+      "useNativePlayer": true,
+      "usePost": false,
+      "useLegacyParser": false,
+      "adBlocker": false,
+      "userAgent": "",
+      "baseURL": "https://www.lmm21.com",
+      "searchURL": "https://www.lmm21.com/vod/search.html?wd=@keyword",
+      "searchList": "//div[@id='mdym']/div",
+      "searchName": "//h6[@class='title']/a",
+      "searchResult": "//h6[@class='title']/a",
+      "chapterRoads": "//div[contains(@class,'module-player-list')]",
+      "chapterResult": "//div[@class='scroll-content']/a",
+      "referer": "",
+      "searchMode": "xpath",
+      "chapterMode": "xpath",
+      "antiCrawlerConfig": {
+        "enabled": true,
+        "captchaType": 2,
+        "captchaImage": "",
+        "captchaInput": "",
+        "captchaButton": "//button[@id='smart-verify-btn']",
+        "captchaDetectType": 2,
+        "captchaDetectValue": "statics/js/search.js",
+        "captchaScript": ""
+      }
+    },
+    "createdAt": 1797348778233
+  },
+  {
+    "id": "kz-mgnacg",
+    "name": "mgnacg",
+    "api": "https://www.mgnacg.com/media/",
+    "type": "kazumi",
+    "enabled": true,
+    "rule": {
+      "api": "9",
+      "type": "anime",
+      "name": "mgnacg",
+      "version": "1.2",
+      "muliSources": true,
+      "useWebview": true,
+      "useNativePlayer": true,
+      "usePost": false,
+      "useLegacyParser": false,
+      "adBlocker": false,
+      "userAgent": "",
+      "baseURL": "https://www.mgnacg.com/media/",
+      "searchURL": "",
+      "searchMode": "api",
+      "chapterMode": "xpath",
+      "searchApiConfig": {
+        "request": {
+          "method": "GET",
+          "url": "https://www.mgnacg.com/index.php/ajax/suggest",
+          "query": {
+            "mid": "1",
+            "wd": "@keyword"
+          }
+        },
+        "listPath": "$.list[*]",
+        "namePath": "$.name",
+        "sourcePath": "$.id"
+      },
+      "searchList": "",
+      "searchName": "",
+      "searchResult": "",
+      "chapterRoads": "//ul[@class='anthology-list-play size']",
+      "chapterResult": ".//li/a",
+      "referer": ""
+    },
+    "createdAt": 1797348778629
+  },
+  {
+    "id": "cms-jyzy",
+    "name": "金鹰资源",
+    "api": "https://jyzyapi.com/api.php/provide/vod/",
+    "type": "cms",
+    "enabled": true,
+    "createdAt": 1797349450727
+  },
+  {
+    "id": "cms-zuid",
+    "name": "最大资源",
+    "api": "https://api.zuidapi.com/api.php/provide/vod/",
+    "type": "cms",
+    "enabled": true,
+    "createdAt": 1797349450727
+  },
+  {
+    "id": "cms-lz",
+    "name": "量子资源",
+    "api": "https://cj.lziapi.com/api.php/provide/vod/",
+    "type": "cms",
+    "enabled": true,
+    "createdAt": 1797349450727
+  },
+  {
+    "id": "cms-ffzy2",
+    "name": "非凡资源(二)",
+    "api": "https://cj.ffzyapi.com/api.php/provide/vod/",
+    "type": "cms",
+    "enabled": true,
+    "createdAt": 1797349450727
+  },
+  {
+    "id": "cms-yh",
+    "name": "樱花资源",
+    "api": "https://m3u8.apiyhzy.com/api.php/provide/vod/",
+    "type": "cms",
+    "enabled": true,
+    "createdAt": 1797349450727
+  },
+  {
+    "id": "cms-js",
+    "name": "极速资源",
+    "api": "https://jszyapi.com/api.php/provide/vod/",
+    "type": "cms",
+    "enabled": true,
+    "createdAt": 1797349450727
+  },
+  {
+    "id": "cms-bd",
+    "name": "百度资源",
+    "api": "https://api.apibdzy.com/api.php/provide/vod",
+    "type": "cms",
+    "enabled": true,
+    "createdAt": 1797349450727
+  },
+  {
+    "id": "cms-mt",
+    "name": "茅台资源",
+    "api": "https://caiji.maotaizy.cc/api.php/provide/vod",
+    "type": "cms",
+    "enabled": true,
+    "createdAt": 1797349450727
+  },
+  {
+    "id": "xh1-xn--yetu07f-icu",
+    "name": "小胡4K(4k.json)",
+    "api": "http://xh1.xn--yetu07f.icu/api.php/provide/vod/",
+    "type": "cms",
+    "enabled": true,
+    "headers": null,
+    "createdAt": 1797417597616
+  },
+  {
+    "id": "video-adminqt-cn",
+    "name": "初恋资源(4k.json)",
+    "api": "https://video.adminqt.cn/api.php/provide/vod/",
+    "type": "cms",
+    "enabled": true,
+    "headers": null,
+    "createdAt": 1797417597616
+  },
+  {
+    "id": "xzcjz-com",
+    "name": "熊掌高清(4k.json)",
+    "api": "https://xzcjz.com/api.php/provide/vod",
+    "type": "cms",
+    "enabled": true,
+    "headers": null,
+    "createdAt": 1797417597616
+  },
+  {
+    "id": "ikunzyapi-com",
+    "name": "爱坤资源(4k.json)",
+    "api": "https://ikunzyapi.com/api.php/provide/vod",
+    "type": "cms",
+    "enabled": true,
+    "headers": null,
+    "createdAt": 1797417597616
+  },
+  {
+    "id": "hhzyapi-com",
+    "name": "豪华资源(4k.json)",
+    "api": "https://hhzyapi.com/api.php/provide/vod/",
+    "type": "cms",
+    "enabled": true,
+    "headers": null,
+    "createdAt": 1797417597616
+  },
+  {
+    "id": "suoniapi-com",
+    "name": "索尼资源(4k.json)",
+    "api": "https://suoniapi.com/api.php/provide/vod/",
+    "type": "cms",
+    "enabled": true,
+    "headers": null,
+    "createdAt": 1797417597616
+  },
+  {
+    "id": "4655b198-dfbd-41ae-a2dd-4e01c1ca9ba5",
+    "name": "zakoway",
+    "api": "https://zakoway.com",
+    "type": "kazumi",
+    "enabled": true,
+    "rule": {
+      "api": "10",
+      "type": "anime",
+      "name": "zakoway",
+      "version": "1.2",
+      "muliSources": false,
+      "useWebview": true,
+      "useNativePlayer": true,
+      "usePost": false,
+      "useLegacyParser": false,
+      "adBlocker": false,
+      "userAgent": "",
+      "baseURL": "https://zakoway.com",
+      "searchURL": "",
+      "searchList": "",
+      "searchName": "",
+      "searchResult": "",
+      "chapterRoads": "",
+      "chapterResult": "",
+      "searchMode": "api",
+      "chapterMode": "api",
+      "searchApiConfig": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.bgmapi.com/v0/search/subjects",
+          "headers": {
+            "Accept": "application/json",
+            "Content-Type": "application/json"
+          },
+          "query": {
+            "limit": 30
+          },
+          "bodyType": "json",
+          "body": {
+            "keyword": "@keyword",
+            "sort": "match",
+            "filter": {
+              "type": [
+                2
+              ]
+            }
+          }
+        },
+        "listPath": "$.data[*]",
+        "namePath": "$.name_cn",
+        "sourcePath": "$.id",
+        "sourceTemplate": ""
+      },
+      "chapterApiConfig": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.bgmapi.com/v0/episodes",
+          "headers": {
+            "Accept": "application/json"
+          },
+          "query": {
+            "subject_id": "@source",
+            "type": 0,
+            "limit": 1000
+          }
+        },
+        "format": "nested",
+        "roadsPath": "",
+        "roadNamePath": "",
+        "episodesPath": "$.data[*]",
+        "episodeNamePath": "$.sort",
+        "episodeUrlPath": "$.sort",
+        "episodePage": {
+          "url": "https://zakoway.com/subject/@source",
+          "query": {
+            "ep": "@episodeUrl"
+          }
+        }
+      }
+    },
+    "createdAt": 1797417598647
+  },
+  {
+    "id": "c6fd7020-ef1a-4042-9a01-3e914d4513b2",
+    "name": "cyfz",
+    "api": "https://www.cyfz.org",
+    "type": "kazumi",
+    "enabled": true,
+    "rule": {
+      "api": "10",
+      "type": "anime",
+      "name": "cyfz",
+      "version": "1.1",
+      "muliSources": true,
+      "useWebview": true,
+      "useNativePlayer": true,
+      "usePost": false,
+      "useLegacyParser": false,
+      "adBlocker": false,
+      "userAgent": "",
+      "baseURL": "https://www.cyfz.org",
+      "searchURL": "",
+      "searchList": "",
+      "searchName": "",
+      "searchResult": "",
+      "chapterRoads": "",
+      "chapterResult": "",
+      "referer": "",
+      "searchMode": "api",
+      "chapterMode": "api",
+      "searchApiConfig": {
+        "request": {
+          "method": "GET",
+          "url": "https://www.cyfz.org/index.php/ajax/suggest",
+          "query": {
+            "mid": "1",
+            "wd": "@keyword",
+            "limit": "30"
+          }
+        },
+        "listPath": "$.list[*]",
+        "namePath": "$.name",
+        "sourcePath": "$.id"
+      },
+      "chapterApiConfig": {
+        "request": {
+          "method": "GET",
+          "url": "https://www.cyfz.org/api.php/app/video_detail",
+          "query": {
+            "id": "@source"
+          }
+        },
+        "format": "delimited",
+        "roadNamesPath": "$.data.vod_play_from",
+        "roadEpisodesPath": "$.data.vod_play_url",
+        "roadSeparator": "$$$",
+        "episodeSeparator": "#",
+        "fieldSeparator": "$",
+        "episodePage": {
+          "url": "https://www.cyfz.org/vodplay/@source-@episodeNumber-@roadNumber.html",
+          "query": {}
+        }
+      },
+      "antiCrawlerConfig": {
+        "enabled": false,
+        "captchaType": 1,
+        "captchaImage": "",
+        "captchaInput": "",
+        "captchaButton": "",
+        "captchaDetectType": 1,
+        "captchaDetectValue": "",
+        "captchaScript": ""
+      }
+    },
+    "createdAt": 1797417599048
+  }
+]

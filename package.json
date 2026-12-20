@@ -1,0 +1,64 @@
+{
+  "name": "muxing",
+  "version": "0.6.9",
+  "description": "幕星 · 聚合视频搜索与下载平台 (NAS / 飞牛OS)",
+  "main": "electron-main.cjs",
+  "productName": "幕星 MX",
+  "scripts": {
+    "start": "electron .",
+    "server": "node server/index.js",
+    "dev": "electron .",
+    "build:win": "electron-builder --win --x64"
+  },
+  "build": {
+    "appId": "com.muxing.mx",
+    "productName": "幕星 MX",
+    "directories": {
+      "output": "../dist-electron"
+    },
+    "files": [
+      "electron-main.cjs",
+      "server/**/*",
+      "public/**/*",
+      "config/**/*",
+      "music-sources/**/*",
+      "package.json",
+      "node_modules/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "public/icon-256.png",
+        "to": "icon.png"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "public/icon.ico",
+      "artifactName": "幕星MX-独立版-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "幕星 MX",
+      "deleteAppDataOnUninstall": false
+    }
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@neteasecloudmusicapienhanced/api": "^4.42.0",
+    "@xmldom/xmldom": "^0.9.12",
+    "express": "^4.19.2",
+    "hls.js": "^1.5.13",
+    "jsdom": "^31.3.0",
+    "socks": "^2.8.11",
+    "undici": "^8.14.1",
+    "xpath": "^0.1.0"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  }
+}
