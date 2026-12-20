@@ -2,6 +2,20 @@
 
 NAS（飞牛OS / fnOS）与 Windows 上的**聚合影视搜索 + 音乐搜索**平台。接入苹果CMS采集接口、Kazumi 规则、茶杯狐等影视源，以及 lx-music 风格音乐源脚本；支持在线播放、弹幕、高速下载。
 
+## 界面预览
+
+| 设置 · 主题外观 | 影视首页 · 聚合搜索 |
+|:---:|:---:|
+| <img src="docs/screenshots/01-settings-theme.jpg" width="420" alt="设置-主题外观"> | <img src="docs/screenshots/02-video-home.jpg" width="420" alt="影视首页"> |
+
+| 音乐 · 唱片页歌词 | 网盘搜索 |
+|:---:|:---:|
+| <img src="docs/screenshots/03-music-disc.jpg" width="420" alt="音乐唱片页"> | <img src="docs/screenshots/04-pan-search.png" width="420" alt="网盘搜索"> |
+
+| 检测更新 · GitHub | 关于 · 联系方式 |
+|:---:|:---:|
+| <img src="docs/screenshots/05-update-check.jpg" width="420" alt="检测更新"> | <img src="docs/screenshots/06-about.jpg" width="420" alt="关于页"> |
+
 ## 主要能力
 
 - **影视聚合**：45 个默认片源并发搜索（CMS 采集接口 / Kazumi 番剧规则 / 茶杯狐）
