@@ -97,7 +97,8 @@ video-search/
 
 ## 说明与致谢
 
-- 参考/借鉴的开源项目：Predidit/Kazumi · Predidit/KazumiRules · 7788dev/PandaTv（片源清单）· cdyUuu/lx-music-xinghai-source · 野花音乐源 · huangxd-/danmu_api（弹幕接口规范）
+- 参考/借鉴的开源项目：Predidit/Kazumi · Predidit/KazumiRules · 7788dev/PandaTv（片源清单）· cdyUuu/lx-music-xinghai-source · 野花音乐源 · huangxd-/danmu_api（弹幕接口规范）· HRuiCcc/RuiC-MusicDock（MIT，WebGL 液态球着色器与动态点阵，移植至 `public/webgl-ambient.js`）
+- 视觉设计参考（未使用代码）：SorenNing/LVGlassEngine（玻璃质感参数思路）、iOS 27 设置页风格
 - EVA 主题配图来自网络公开壁纸，仅用于个人学习与自用，版权归原作者所有
 - 本项目不提供任何内容资源，片源由使用者自行配置；请遵守所在地区法律法规，仅用于合法用途
 
