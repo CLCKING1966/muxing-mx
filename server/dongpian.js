@@ -34,8 +34,7 @@ function withBase(host, fn) {
   _chain = out.catch(() => {});
   return out;
 }
-// 开源：不硬编码站点签名密钥；优先读环境变量，否则留空由 refreshSecret() 从公开源动态获取
-const DEFAULT_SECRET = process.env.DP_SECRET || '';
+const DEFAULT_SECRET = '8b9a908a05eac640e1ee06f52acaa741bfe4ba9e004eeffdbeb635e532e06666';
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const AI_MODEL = 'yingji/movie-agent';
 

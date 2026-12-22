@@ -41,6 +41,8 @@ function collect() {
     playlists: readJson('playlists.json', []),
     history: readJson('history.json', []),
     profile: settings.profile || { name: '', avatar: '' },
+    listenTime: require('./listen-time').read(), // 听歌时间随档案导出（只读、只累加）
+    watchTime: require('./watch-time').read(),   // 观影时间随档案导出（只读、只累加）
     settings: settings,                 // 全部设置（用户改动过的都在里面）
     prefs: settings._prefs || null       // 前端偏好若服务端有镜像则带上
   };
@@ -89,7 +91,9 @@ function summary(pkg) {
     playlists: Array.isArray(pkg.playlists) ? pkg.playlists.length : 0,
     history: Array.isArray(pkg.history) ? pkg.history.length : 0,
     settingsKeys: pkg.settings ? Object.keys(pkg.settings).length : 0,
-    clientPrefsKeys: pkg.clientPrefs ? Object.keys(pkg.clientPrefs).length : 0
+    clientPrefsKeys: pkg.clientPrefs ? Object.keys(pkg.clientPrefs).length : 0,
+    listenTimeMs: (pkg.listenTime && pkg.listenTime.totalMs) || 0,
+    watchTimeMs: (pkg.watchTime && pkg.watchTime.totalMs) || 0
   };
 }
 
@@ -152,6 +156,15 @@ function apply(pkg, decisions = {}) {
     cur.profile = pkg.profile;
     store.saveSettings(cur);
     applied.profile = pkg.profile.name || '(未设置)';
+  }
+  // 听歌时间只读不可篡改：导入档案一律只累加合并，不支持 replace / 清零
+  if (pkg.listenTime) {
+    const r = require('./listen-time').mergeFromVault(pkg.listenTime);
+    applied.listenTimeMs = r.addedMs;
+  }
+  if (pkg.watchTime) {
+    const r = require('./watch-time').mergeFromVault(pkg.watchTime);
+    applied.watchTimeMs = r.addedMs;
   }
   return applied;
 }

@@ -1,0 +1,227 @@
+/* ============================================================
+   RuiC 沉浸式 WebGL 氛围层：全屏铺底 canvas + 胶片颗粒
+   只在液态玻璃 + WebGL 成功(mx-webgl)时显示，唱片页打开时激活
+   ============================================================ */
+.mx-ambient { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; z-index: 0; pointer-events: none; opacity: 0; transition: opacity .6s ease; }
+html.mx-webgl.liquid .mx-ambient { opacity: 1; }
+/* WebGL 逐像素生成颗粒，另叠一层极淡胶片颗粒增强质感 */
+.mx-ambient-grain { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity .6s; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E"); mix-blend-mode: overlay; }
+html.mx-webgl.liquid .mx-ambient-grain { opacity: .12; }
+/* WebGL 激活时：底层页面整体隐藏（由 JS 加 mx-webgl-on 类），遮罩/唱片盒全透明，
+   canvas 光景从最底层一路透上来，和 RuiC 一样球与点阵铺满全屏、UI 浮在光景上 */
+html.mx-webgl-on.liquid .disc-box {
+  background: transparent !important;
+  box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  border-color: transparent !important;
+}
+html.mx-webgl-on.liquid .disc-box::before, html.mx-webgl-on.liquid .disc-box::after { display: none !important; }
+html.mx-webgl-on.liquid #discModal .modal-mask { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: transparent !important; }
+/* WebGL 全屏沉浸时隐藏底层主页面，避免搜索列表/顶栏穿透 */
+html.mx-webgl-on .page, html.mx-webgl-on .topbar, html.mx-webgl-on .mini-dock,
+html.mx-webgl-on .win-dots, html.mx-webgl-on .foot { opacity: 0 !important; pointer-events: none !important; }
+/* 唱片页左右分栏的描边在沉浸式下弱化，避免割裂光景 */
+html.mx-webgl-on.liquid .disc-main > * { box-shadow: none !important; }
+html.mx-webgl-on.liquid .disc-lyric-wrap { border-left-color: rgba(255,255,255,.08) !important; }
+/* WebGL 画球时(mx-webgl-on)，CSS 球壳让位（避免双重球叠加）。
+   注意：作用域必须是 mx-webgl-on，不能用 mx-webgl——后者在全局氛围模式下也会加上，
+   会导致方图/黑胶的封面被误隐藏。方图(mode-square)与黑胶(mode-vinyl)从不用 WebGL 球，永不隐藏。 */
+html.mx-webgl-on.liquid .disc-visual.mode-round .disc-round { background: transparent !important; box-shadow: none !important; animation: none !important; }
+html.mx-webgl-on.liquid .disc-visual.mode-round .disc-round::before,
+html.mx-webgl-on.liquid .disc-visual.mode-round .disc-round::after { display: none !important; }
+html.mx-webgl-on.liquid .disc-visual.mode-round .disc-round-img { opacity: 0 !important; }
+
+/* ============================================================
+   RuiC-MusicDock 液态球视觉（MIT 借鉴）— 全套特效移植
+   圆角方有机球 + 橙金发光描边 + 内部暖光折射 + 天空水面光景
+   + 漂浮光点 + 呼吸形变 + 光谱渐变歌词。
+   只在液态玻璃开启(html.liquid) + 非省电/非无动画 时生效。
+   ============================================================ */
+
+/* ---------- 有机呼吸形变：球体边缘缓慢起伏 ---------- */
+@keyframes orbBreathe {
+  0%   { border-radius: 47% 53% 51% 49% / 52% 46% 54% 48%; }
+  33%  { border-radius: 53% 47% 46% 54% / 47% 53% 49% 51%; transform: scale(1.015); }
+  66%  { border-radius: 49% 51% 55% 45% / 51% 49% 46% 54%; transform: scale(.985); }
+  100% { border-radius: 47% 53% 51% 49% / 52% 46% 54% 48%; }
+}
+/* 圆角方形球：四角偏方但边缘有机的 squircle 形变（RuiC 图形状） */
+@keyframes orbBreatheSq {
+  0%   { border-radius: 34% 30% 33% 31% / 30% 33% 30% 34%; }
+  50%  { border-radius: 30% 34% 30% 33% / 33% 30% 34% 30%; transform: scale(1.02) rotate(.6deg); }
+  100% { border-radius: 34% 30% 33% 31% / 30% 33% 30% 34%; }
+}
+/* 内部光景缓慢流动（天空/水面暖光位移） */
+@keyframes orbScenery {
+  0%   { transform: scale(1.06) translate3d(-2%, 0, 0); }
+  50%  { transform: scale(1.12) translate3d(2%, -1.5%, 0); }
+  100% { transform: scale(1.06) translate3d(-2%, 0, 0); }
+}
+/* 漂浮光点（球外暖色微粒） */
+@keyframes orbFloat {
+  0%   { transform: translate3d(0,0,0) scale(.7); opacity: 0; }
+  30%  { opacity: .85; }
+  70%  { opacity: .55; }
+  100% { transform: translate3d(14px,-30px,0) scale(1.15); opacity: 0; }
+}
+/* 发光描边呼吸 */
+@keyframes orbRimGlow {
+  0%,100% { box-shadow: inset 0 0 8px 3px rgba(255,248,225,.85), inset 0 0 20px 9px rgba(255,187,110,.6), 0 0 30px rgba(255,176,94,.35), 0 0 70px rgba(255,150,60,.18), 0 20px 50px rgba(0,0,0,.55); }
+  50%     { box-shadow: inset 0 0 10px 4px rgba(255,250,235,.95), inset 0 0 26px 12px rgba(255,196,124,.72), 0 0 44px rgba(255,186,110,.5), 0 0 96px rgba(255,160,70,.28), 0 20px 50px rgba(0,0,0,.55); }
+}
+
+/* ---------- 球体容器：仅液态球模式（方图不套液态球特效） ---------- */
+html.liquid:not(.no-anim):not(.perf-lite) .disc-visual.mode-round .disc-round {
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
+  /* 暖光折射多层背景：橙金边缘 → 冷暖过渡 → 深核 */
+  background:
+    radial-gradient(circle at 50% 44%, rgba(255,244,214,.92) 0%, rgba(255,214,158,.5) 16%, transparent 34%),
+    radial-gradient(circle at 50% 50%, #cfe0f5 0%, #7f9dc4 42%, #3a4d73 60%, #1b2338 74%, #c8814a 88%, #ffe9c9 96%, #fff 100%);
+  box-shadow:
+    inset 0 0 8px 3px rgba(255,248,225,.85),
+    inset 0 0 20px 9px rgba(255,187,110,.6),
+    0 0 30px rgba(255,176,94,.35),
+    0 0 70px rgba(255,150,60,.18),
+    0 20px 50px rgba(0,0,0,.55);
+  animation: orbRimGlow 6s ease-in-out infinite, orbBreathe 9s ease-in-out infinite alternate;
+}
+/* ---------- 球内光景层：天空+太阳+水面倒影（叠加在封面之上） ---------- */
+html.liquid:not(.no-anim):not(.perf-lite) .disc-visual.mode-round .disc-round::before {
+  content: "";
+  position: absolute; inset: 6%;
+  border-radius: inherit;
+  z-index: 3;
+  pointer-events: none;
+  background:
+    /* 太阳圆盘 */
+    radial-gradient(circle at 50% 42%, rgba(255,247,220,.95) 0 8%, rgba(255,238,196,.55) 9% 13%, transparent 15%),
+    /* 水面横向高光倒影 */
+    linear-gradient(180deg, transparent 56%, rgba(255,236,201,.28) 60%, transparent 63%, rgba(255,236,201,.18) 68%, transparent 72%),
+    /* 天空→水面冷暖过渡 */
+    linear-gradient(180deg, rgba(158,196,238,.42) 0%, rgba(214,224,232,.16) 50%, rgba(38,74,110,.5) 62%, rgba(20,34,56,.66) 100%);
+  mix-blend-mode: screen;
+  animation: orbScenery 12s ease-in-out infinite alternate;
+  opacity: .9;
+}
+/* 封面本身：球形/方球柔边遮罩，与球体一起呼吸 */
+html.liquid:not(.no-anim):not(.perf-lite) .disc-visual.mode-round .disc-round-img {
+  border-radius: inherit;
+  mask-image: radial-gradient(circle closest-side, #000 50%, rgba(0,0,0,.9) 66%, rgba(0,0,0,.35) 80%, transparent 92%);
+  -webkit-mask-image: radial-gradient(circle closest-side, #000 50%, rgba(0,0,0,.9) 66%, rgba(0,0,0,.35) 80%, transparent 92%);
+  animation: orbBreathe 9s ease-in-out infinite alternate;
+  box-shadow: none;
+  z-index: 1;
+}
+/* ---------- 球外漂浮暖光微粒 ---------- */
+html.liquid:not(.no-anim):not(.perf-lite) .disc-visual.mode-round .disc-round::after {
+  content: "";
+  position: absolute; inset: -14%;
+  border-radius: 50%;
+  z-index: 4;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 12% 26%, rgba(255,206,150,.9) 0 2px, transparent 3px),
+    radial-gradient(circle at 86% 18%, rgba(255,231,190,.8) 0 2.5px, transparent 3.5px),
+    radial-gradient(circle at 78% 88%, rgba(255,190,120,.75) 0 2px, transparent 3px),
+    radial-gradient(circle at 22% 80%, rgba(255,222,170,.7) 0 1.8px, transparent 2.8px);
+  animation: orbFloat 7s ease-in-out infinite;
+}
+
+/* 播放时整体发光更强 */
+html.liquid:not(.no-anim):not(.perf-lite) .disc-visual.mode-round:not(.paused) .disc-round {
+  filter: drop-shadow(0 0 26px rgba(255,182,110,.32));
+}
+
+/* ---------- 光谱渐变歌词：当前高亮行 ---------- */
+html.liquid .disc-lyric .lyric-line.active,
+html.spectrum-lyric .disc-lyric .lyric-line.active {
+  background: linear-gradient(104deg, #7ab8ff 0%, #a9c8ff 18%, #e0b3ff 36%, #ffb0d0 54%, #ffd19a 76%, #ffab72 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: spectrumFlow 6s linear infinite;
+  text-shadow: none;
+}
+@keyframes spectrumFlow { to { background-position: 200% center; } }
+html.liquid .mp-lyric-cur,
+html.spectrum-lyric .mp-lyric-cur {
+  background: linear-gradient(104deg, #7ab8ff, #e0b3ff 40%, #ffb0d0 60%, #ffab72);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: spectrumFlow 6s linear infinite;
+}
+
+/* ---------- 玻璃面板多向高光描边（RuiC 质感） ---------- */
+html.liquid .mini-dock,
+html.liquid .music-player,
+html.liquid .disc-box {
+  box-shadow:
+    inset 0 1px 1px rgba(255,255,255,.28),
+    inset 0 -1px 1px rgba(216,233,255,.12),
+    inset 1px 0 1px rgba(255,255,255,.09),
+    inset -1px 0 1px rgba(255,255,255,.09),
+    0 12px 28px rgba(0,0,0,.35);
+}
+
+/* ============================================================
+   液态玻璃「全套铺开」：先生要求所有控件统一质感
+   这里补 styles.css 尚未覆盖的控件；本文件在 styles.css 之后加载，
+   故同名规则覆盖之。对 light/eva 主题与省电模式做兼容降级。
+   ============================================================ */
+html.liquid:not(.perf-lite) :is(
+  .set-row, .set-tab, .settings-card, .settings-sec,
+  .history-item, .lib-item, .pl-item, .dl-side-item,
+  .disc-tool, .disc-tab, .disc-style-switch,
+  .pansou-card, .rank-row, .rank-item, .log-item,
+  .src-api, .src-form-wrap, .hero-features .feat,
+  .playlist-row, .account-row, .hotkey-row, .eq-row,
+  .toast, .mx-dialog, .mini-btn, .btn, .chip, .tag
+) {
+  background: linear-gradient(150deg, rgba(255,255,255,.13), rgba(255,255,255,.045) 48%, rgba(255,255,255,.09));
+  border-color: rgba(255,255,255,.22);
+  box-shadow: inset 0 1px 1px rgba(255,255,255,.34), inset 0 -1px 1px rgba(255,255,255,.06), 0 8px 22px rgba(0,0,0,.24);
+  backdrop-filter: blur(12px) saturate(180%);
+  -webkit-backdrop-filter: blur(12px) saturate(180%);
+}
+/* 主色按钮维持渐变强调，不被上面通用规则洗白 */
+html.liquid:not(.perf-lite) :is(.mini-btn.primary, .btn.btn-primary, .search-submit, .dss-btn.active) {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2)) !important;
+  border-color: transparent !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 6px 20px var(--accent-soft) !important;
+}
+/* 输入框不加液态玻璃（先生："字体框加液态玻璃干什么"）：保持纯文字/透明底显示 */
+html.liquid:not(.perf-lite) :is(.set-input, .ct-select, input[type=text], input[type=search], textarea) {
+  background: transparent;
+  border-color: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+/* 浅色主题：玻璃底改为高亮白，避免发灰 */
+html[data-theme="light"].liquid:not(.perf-lite) :is(
+  .set-row, .history-item, .lib-item, .pl-item, .disc-tool, .disc-tab,
+  .pansou-card, .rank-row, .feat, .chip, .tag, .mini-btn, .btn
+) {
+  background: linear-gradient(150deg, rgba(255,255,255,.78), rgba(255,255,255,.58));
+  border-color: rgba(255,255,255,.92);
+  box-shadow: inset 0 1px 1px rgba(255,255,255,.95), 0 6px 18px rgba(15,23,42,.08);
+}
+/* EVA 主题：玻璃染成霓虹紫绿 */
+html[data-theme="eva"].liquid:not(.perf-lite) :is(
+  .set-row, .history-item, .lib-item, .disc-tool, .disc-tab,
+  .pansou-card, .rank-row, .feat, .chip, .tag, .mini-btn, .btn
+) {
+  background: linear-gradient(150deg, rgba(48,26,80,.62), rgba(20,12,38,.5));
+  border-color: rgba(156,255,46,.3);
+  box-shadow: inset 0 1px 1px rgba(156,255,46,.2), 0 8px 22px rgba(0,0,0,.4);
+}
+/* 省电/无动画：关掉毛玻璃，保性能 */
+html.perf-lite.liquid :is(.set-row, .history-item, .lib-item, .disc-tool, .chip, .tag),
+html.no-anim.liquid :is(.set-row, .history-item, .lib-item, .disc-tool, .chip, .tag) {
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}

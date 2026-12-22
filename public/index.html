@@ -5,12 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0d12">
 <title>幕星 MX</title>
-<link rel="icon" type="image/png" href="/icon-256.png?v=0.7.0">
-<link rel="apple-touch-icon" href="/icon-256.png?v=0.7.0">
-<link rel="stylesheet" href="/styles.css?v=0.7.0">
+<link rel="icon" type="image/png" href="/icon-256.png?v=0.7.1r3">
+<link rel="apple-touch-icon" href="/icon-256.png?v=0.7.1r3">
+<link rel="stylesheet" href="/styles.css?v=0.7.1r3">
+<link rel="stylesheet" href="/liquid-orb.css?v=0.7.1r3">
 </head>
 <body>
 
+<!-- RuiC 沉浸式 WebGL 氛围层：蓝金折射球 + 动态点阵 + 灯光池（液态玻璃开启时激活） -->
+<canvas class="mx-ambient" id="mxAmbient" aria-hidden="true"></canvas>
+<div class="mx-ambient-grain" aria-hidden="true"></div>
 <div class="bg-decor" aria-hidden="true"></div>
 <div class="eva-stripe" aria-hidden="true"></div>
 
@@ -49,6 +53,7 @@
     <button type="button" class="clear-btn" id="clearBtn" title="清空" hidden>×</button>
     <button type="submit" class="search-submit">搜索</button>
   </form>
+  <div class="music-suggest" id="musicSuggest" hidden></div>
 
   <div class="top-actions">
     <button class="icon-btn top-pansou-btn" id="btnPansou" title="网盘搜索（PanSou）">
@@ -129,7 +134,7 @@
 
   <!-- 音乐模式 -->
   <section class="music-page lx" id="musicPage" hidden>
-    <aside class="lx-side" aria-label="音乐导航">
+    <aside class="lx-side" id="lxSide" aria-label="音乐导航">
       <button type="button" class="lx-nav active" data-lxview="search" title="搜索">
         <svg viewBox="0 0 24 24" width="20" height="20"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
         <span>搜索</span>
@@ -463,7 +468,12 @@
         <span class="dfc-val" id="discFontVal">18</span>
         <button type="button" class="dfc-btn" id="discFontPlus" title="放大歌词字号">A+</button>
       </div>
-      <button class="mini-btn ghost" id="discStyleBtn" title="切换专辑封面样式">切换封面样式</button>
+      <div class="disc-style-switch" id="discStyleSwitch" role="group" aria-label="封面样式">
+        <button type="button" class="dss-btn active" data-dstyle="vinyl" title="黑胶唱片">黑胶</button>
+        <button type="button" class="dss-btn" data-dstyle="square" title="方形专辑封面">方图</button>
+        <button type="button" class="dss-btn" data-dstyle="vinyl-spin" title="旋转黑胶唱片（持续转动）">旋转唱片</button>
+        <button type="button" class="dss-btn" data-dstyle="round" title="RuiC 液态球">液态球</button>
+      </div>
     </div>
     <div class="disc-main">
       <div class="disc-visual mode-vinyl" id="discVisual">
@@ -472,7 +482,8 @@
             <div class="disc-grooves"></div>
             <div class="disc-label"><img id="discCoverImg" src="" alt="" onerror="this.style.display='none'"></div>
           </div>
-          <img class="disc-arm" id="discArm" src="/theme/disc-arm.png?v=0.7.0" alt="">
+          <img class="disc-arm" id="discArm" src="/theme/disc-arm.svg?v=0.7.1r3" alt="">
+          <button type="button" class="disc-view-toggle" id="discViewToggle" title="切换唱片 / 歌词" aria-label="切换唱片或歌词"><span class="dvt-ico">♪</span></button>
         </div>
         <div class="disc-track-meta">
           <div class="disc-meta-line"><b>歌曲名：</b><span id="discMetaName">—</span></div>
@@ -482,9 +493,8 @@
         <div class="disc-square">
           <div class="disc-sq-img"><img id="discSquareImg" src="" alt="" onerror="this.style.display='none'"></div>
           <div class="disc-sq-meta">
-            <div class="disc-sq-line"><b>歌曲名：</b><span id="discSqName">—</span></div>
-            <div class="disc-sq-line"><b>艺术家：</b><span id="discSqSinger">—</span></div>
-            <div class="disc-sq-line"><b>专辑名：</b><span id="discSqAlbum">—</span></div>
+            <div class="disc-sq-name" id="discSqName">—</div>
+            <div class="disc-sq-sub"><span id="discSqSinger">—</span><span class="disc-sq-dot">·</span><span id="discSqAlbum">—</span></div>
           </div>
         </div>
         <div class="disc-round" id="discRound">
@@ -497,6 +507,7 @@
         </div>
       </div>
       <div class="disc-lyric-wrap">
+        <button type="button" class="disc-back-bar" id="discBackBar" title="返回唱片">‹ 返回唱片</button>
         <div class="disc-tabs">
           <button type="button" class="disc-tab active" data-dtab="lyric">歌词</button>
           <button type="button" class="disc-tab" data-dtab="comments">评论 <span class="disc-tab-count" id="discCommentCount"></span></button>
@@ -515,8 +526,8 @@
       </div>
     </div>
     <div class="disc-tools">
-      <button type="button" class="disc-tool active" id="discLrc" title="显示 / 隐藏歌词">LRC</button>
       <button type="button" class="disc-tool" id="discKaraoke" title="逐字歌词：歌词按字高亮，接近 KTV 效果">逐字</button>
+      <button type="button" class="disc-tool" id="discSpectrum" title="光谱渐变歌词：当前歌词行显示彩色折射渐变（点此开关）">光谱</button>
       <button type="button" class="disc-tool" id="discAppleLyric" title="Apple Music 风格歌词页：流体背景 + 逐字高亮">Apple</button>
       <button type="button" class="disc-tool" id="discMode" title="播放模式：列表顺序播放（点击切换）">顺序</button>
       <button type="button" class="disc-tool" id="discRate" title="倍数播放">1.0x</button>
@@ -550,6 +561,9 @@
         <button type="button" data-vcolor="#38e8c6" style="--c:#38e8c6" title="青碧"></button>
       </span>
       <input type="color" class="disc-color" id="discColor" value="#ff6a3d" title="自定义可视化颜色">
+      <label class="disc-bubble-toggle" title="唱片页气泡光景（黑胶/方图/旋转唱片三模式可开关，液态球模式恒开）">
+        <span>气泡</span><input type="checkbox" id="discPageAmbient" class="disc-bubble-switch">
+      </label>
     </div>
     <canvas class="visual-canvas" id="visualCanvas" hidden></canvas>
     <div class="disc-foot">
@@ -687,6 +701,7 @@
       <nav class="settings-nav" id="settingsNav">
         <button type="button" class="set-tab" data-tab="market">插件市场</button>
         <button type="button" class="set-tab" data-tab="account">账户与档案</button>
+        <button type="button" class="set-tab" data-tab="sync">多端同步</button>
         <button type="button" class="set-tab active" data-tab="appearance">外观</button>
         <button type="button" class="set-tab" data-tab="playback">播放</button>
         <button type="button" class="set-tab" data-tab="danmaku">弹幕</button>
@@ -728,6 +743,38 @@
               <div class="vault-id-hint">名称与头像会随私人档案一起导出</div>
             </div>
           </div>
+          <div class="set-group-title">等级（只读 · Lv.1~10 每级 1 小时，Lv.10 后每级 10 小时、Lv.20 后 20 小时依次内推，无最高等级）</div>
+          <div class="lv-card" id="lvCard">
+            <div class="lv-row">
+              <span class="lv-icon">♫</span>
+              <div class="lv-info">
+                <div class="lv-top"><b>听歌等级</b><em id="lvMusic">Lv.1</em></div>
+                <div class="lv-bar"><i id="lvMusicBar"></i></div>
+                <small id="lvMusicNext">距下一级还需 60 分钟</small>
+              </div>
+            </div>
+            <div class="lv-row">
+              <span class="lv-icon">▶</span>
+              <div class="lv-info">
+                <div class="lv-top"><b>观影等级</b><em id="lvVideo">Lv.1</em></div>
+                <div class="lv-bar"><i id="lvVideoBar"></i></div>
+                <small id="lvVideoNext">距下一级还需 60 分钟</small>
+              </div>
+            </div>
+          </div>
+          <div class="set-group-title">听歌时间（自动精准记录 · 只读）</div>
+          <div class="lt-card" id="ltCard">
+            <div class="lt-summary">
+              <div class="lt-num" id="ltTotal">0 秒</div>
+              <div class="lt-sub">今日 <span id="ltToday">0 秒</span> · 累计 <span id="ltTracks">0</span> 首</div>
+            </div>
+            <div class="lt-top" id="ltTop"></div>
+            <div class="lt-actions">
+              <button type="button" class="mini-btn ghost" id="ltImportBtn">导入其他软件听歌时间</button>
+              <input type="file" id="ltImportFile" accept=".json,.csv,.txt" hidden>
+            </div>
+            <div class="lt-hint">由软件按毫秒精准累计，不可手动修改；导入仅累加，不会清零或覆盖，并随私人档案一起导出。</div>
+          </div>
           <div class="set-group-title">私人档案（跨设备迁移）</div>
           <p class="vault-desc">把你的收藏、歌单、观看历史、个人资料和<b>所有改动过的设置</b>打包成一个加密文件，换设备时导入即可原地继续。档案带精确导出时间，密码由你设定——<b>忘记密码无法找回，请务必记好</b>。</p>
           <div class="vault-actions">
@@ -744,6 +791,53 @@
           <div class="vault-status" id="vaultStatus"></div>
         </div>
 
+        <div class="settings-panel" data-panel="sync">
+          <p class="sync-intro">每个端本身就是服务器：填入另一台设备的<b>地址</b>与<b>邀请码</b>即可互相同步收藏、歌单、观看历史、音乐列表、听歌/观影时间、等级与设置。一端加入收藏，其他端自动同步。</p>
+          <div class="set-group-title">本机身份</div>
+          <div class="sync-card" id="syncIdentityCard">
+            <div class="sync-id-row"><span class="sync-id-label">设备名</span><input class="set-input" id="syncDeviceName" maxlength="24" placeholder="给这台设备起个名字"><button type="button" class="mini-btn ghost" id="syncNameSave">保存</button></div>
+            <div class="sync-code-row"><span class="sync-id-label">本机邀请码</span><code class="sync-code" id="syncCode">MX-------</code><button type="button" class="mini-btn ghost" id="syncCopyCode">复制</button><button type="button" class="mini-btn ghost" id="syncResetCode">重置</button></div>
+            <div class="sync-ip-row"><span class="sync-id-label">本机地址</span><code class="sync-ip" id="syncLocalIp">—</code><button type="button" class="mini-btn ghost" id="syncCopyIp">复制</button></div>
+            <div class="sync-hint">把本机地址与邀请码填到其他设备即可连接；邀请码相当于访问令牌，只给自己的其他设备使用，重置后旧连接会失效。</div>
+          </div>
+          <div class="set-group-title">连接其他设备</div>
+          <div class="sync-card">
+            <div class="sync-pair-grid">
+              <input class="set-input" id="syncPeerUrl" placeholder="对方地址，如 http://192.168.1.20:8787">
+              <input class="set-input" id="syncPeerCode" placeholder="对方邀请码 MX-XXXXXX" maxlength="12">
+              <input class="set-input" id="syncVerifyCode" placeholder="对方浮现的验证码（如 QW1145）" maxlength="8">
+              <input class="set-input" id="syncPeerName" placeholder="备注名（可选）" maxlength="24">
+              <button type="button" class="mini-btn ghost" id="syncGenCodeBtn">生成我的配对验证码</button>
+              <button type="button" class="mini-btn primary" id="syncPairBtn">验证并配对同步</button>
+            </div>
+            <div class="sync-hint">双向确认：先在一端点「生成我的配对验证码」并把浮现的验证码告诉对方，对方填入后才能连接；验证码 10 分钟内有效、一次性。局域网 / NAS 直接填 IP:8787，异地需 VPN / 内网穿透。</div>
+          </div>
+          <div class="set-group-title">已连接设备</div>
+          <div class="sync-card" id="syncPeersCard">
+            <div class="sync-empty" id="syncPeersEmpty">还没有连接其他设备</div>
+            <div id="syncPeersList"></div>
+            <div class="sync-actions"><button type="button" class="mini-btn primary" id="syncAllBtn">立即同步全部</button></div>
+          </div>
+          <div class="set-group-title">同步选项</div>
+          <div class="sync-card">
+            <label class="set-row"><span><b>自动同步</b><small>定时自动与已连接设备双向同步</small></span><input type="checkbox" class="switch" id="syncAuto"></label>
+            <label class="set-row"><span><b>同步间隔（分钟）</b><small>1~60 分钟</small></span><input type="number" class="set-input" id="syncInterval" min="1" max="60" value="5"></label>
+            <div class="sync-items" id="syncItems">
+              <label><input type="checkbox" data-syncitem="favorites" checked> 影视收藏</label>
+              <label><input type="checkbox" data-syncitem="playlists" checked> 歌单 / 音乐列表</label>
+              <label><input type="checkbox" data-syncitem="history" checked> 观看历史</label>
+              <label><input type="checkbox" data-syncitem="musicFav" checked> 音乐收藏</label>
+              <label><input type="checkbox" data-syncitem="musicHistory" checked> 音乐搜索历史</label>
+              <label><input type="checkbox" data-syncitem="listenTime" checked> 听歌时间 / 等级</label>
+              <label><input type="checkbox" data-syncitem="watchTime" checked> 观影时间 / 等级</label>
+              <label><input type="checkbox" data-syncitem="settings" checked> 设置</label>
+              <label><input type="checkbox" data-syncitem="prefs" checked> 界面偏好</label>
+            </div>
+          </div>
+          <div class="set-group-title">同步日志</div>
+          <div class="sync-card" id="syncLogCard"><div class="sync-empty">暂无同步记录</div></div>
+        </div>
+
         <div class="settings-panel active" data-panel="appearance">
           <div class="set-group-title">主题</div>
           <div class="theme-cards">
@@ -755,11 +849,11 @@
           <div class="set-group-title">软件图标风格</div>
           <div class="icon-style-cards">
             <button type="button" class="icon-style-card active" data-iconstyle="default"><img src="/icon-256.png" alt=""><b>标准版</b><small>渐变底 · 白字</small></button>
-            <button type="button" class="icon-style-card" data-iconstyle="frost"><img src="/icon-frost.png?v=0.7.0" alt=""><b>毛玻璃</b><small>渐变底 · 磨砂字</small></button>
-            <button type="button" class="icon-style-card" data-iconstyle="liquid"><img src="/icon-liquid.png?v=0.7.0" alt=""><b>液态玻璃</b><small>渐变底 · 折射字</small></button>
-            <button type="button" class="icon-style-card" data-iconstyle="black"><img src="/icon-black.png?v=0.7.0" alt=""><b>纯黑标准</b><small>纯黑底 · 白字</small></button>
-            <button type="button" class="icon-style-card" data-iconstyle="black-frost"><img src="/icon-black-frost.png?v=0.7.0" alt=""><b>纯黑毛玻璃</b><small>纯黑底 · 磨砂字</small></button>
-            <button type="button" class="icon-style-card" data-iconstyle="black-liquid"><img src="/icon-black-liquid.png?v=0.7.0" alt=""><b>纯黑液态玻璃</b><small>纯黑底 · 折射字</small></button>
+            <button type="button" class="icon-style-card" data-iconstyle="frost"><img src="/icon-frost.png?v=0.7.1r3" alt=""><b>毛玻璃</b><small>渐变底 · 磨砂字</small></button>
+            <button type="button" class="icon-style-card" data-iconstyle="liquid"><img src="/icon-liquid.png?v=0.7.1r3" alt=""><b>液态玻璃</b><small>渐变底 · 折射字</small></button>
+            <button type="button" class="icon-style-card" data-iconstyle="black"><img src="/icon-black.png?v=0.7.1r3" alt=""><b>纯黑标准</b><small>纯黑底 · 白字</small></button>
+            <button type="button" class="icon-style-card" data-iconstyle="black-frost"><img src="/icon-black-frost.png?v=0.7.1r3" alt=""><b>纯黑毛玻璃</b><small>纯黑底 · 磨砂字</small></button>
+            <button type="button" class="icon-style-card" data-iconstyle="black-liquid"><img src="/icon-black-liquid.png?v=0.7.1r3" alt=""><b>纯黑液态玻璃</b><small>纯黑底 · 折射字</small></button>
           </div>
           <div class="set-group-title">界面</div>
           <label class="set-row win-only"><span><b>窗口按钮样式</b><small>右上角关闭 / 最小化 / 最大化：Mac 红绿灯、Windows 原生按钮，或两者都显示。随时可切换</small></span><select class="music-quality-sel" id="setWindowButtons"><option value="win">Windows 原生</option><option value="mac">Mac 红绿灯</option><option value="both">两者都要</option></select></label>
@@ -782,6 +876,9 @@
           <div class="set-inline" style="margin:6px 0 10px"><button type="button" class="mini-btn ghost" id="themeColorReset">恢复主题默认色</button></div>
           <label class="set-row"><span><b>筛选选中颜色</b><small>「发现」页分类筛选里选中标签的颜色，默认海蓝色，可自己调</small></span><input type="color" class="set-color" id="setFilterColor" value="#2f8cff"></label>
           <label class="set-row"><span><b>液态玻璃特效</b><small>毛玻璃 + 流动光斑 + 高光描边（可随时开关）</small></span><input type="checkbox" class="switch" id="setLiquid"></label>
+          <label class="set-row"><span><b>沉浸光景（WebGL）</b><small>蓝金折射球 + 动态点阵 + 灯光池，随音乐律动；低配设备可单独关闭，不影响液态玻璃</small></span><input type="checkbox" class="switch" id="setAmbient"></label>
+          <label class="set-row"><span><b>首页气泡光景</b><small>启动即自启：首页/发现/影视等页面显示流动气泡、点阵与折射光效（默认开）；唱片页气泡在唱片工具栏单独开关</small></span><input type="checkbox" class="switch" id="setPageAmbient"></label>
+          <label class="set-row"><span><b>唱片页工具栏</b><small>唱片页底部的逐字/光谱/Apple/顺序/倍速/调色等按钮行，想更沉浸可整排隐藏</small></span><input type="checkbox" class="switch" id="setDiscTools"></label>
           <label class="set-row"><span><b>性能模式</b><small>轻量：关闭约 60% 装饰动画（滑动回弹/旋转/光斑/高斯模糊，频谱降到 15fps），液态玻璃静态质感保留，NAS 双核也能流畅；自动：NAS 默认轻量、桌面默认完整；完整：全动画</small></span><select class="music-quality-sel" id="setPerf"><option value="auto">自动</option><option value="lite">轻量（省 CPU）</option><option value="full">完整（高性能）</option></select></label>
           <div class="custom-theme-box" id="customThemeBox">
             <div class="set-group-title" style="margin-top:0">自定义主题（自己放图 · 自己调色）</div>
@@ -968,7 +1065,7 @@
         <div class="settings-panel" data-panel="update">
           <div class="mk-head"><div><div class="mk-title">检测更新</div><div class="mk-sub">从 GitHub 检查是否有新版本（Release），一键查看更新说明与下载地址</div></div></div>
           <div class="upd-card">
-            <div class="upd-row"><span>当前版本</span><b id="updLocal">v0.7.0</b></div>
+            <div class="upd-row"><span>当前版本</span><b id="updLocal">v0.7.1</b></div>
             <div class="upd-row"><span>最新版本</span><b id="updLatest">—（点下方按钮检测）</b></div>
             <div class="upd-row"><span>项目地址</span><a href="https://github.com/CLCKING1966/muxing-mx" target="_blank" rel="noopener" class="about-feedback">github.com/CLCKING1966/muxing-mx ↗</a></div>
             <div class="upd-row"><span>网络状态</span><span id="updStatus" style="color:var(--muted)">未检测</span></div>
@@ -978,28 +1075,38 @@
             <a class="mini-btn ghost upd-link-btn" href="https://github.com/CLCKING1966/muxing-mx/releases" target="_blank" rel="noopener">打开 Release 页面</a>
           </div>
           <div class="upd-result" id="updResult" hidden></div>
-          <p class="set-note" style="margin-top:12px">检测走 GitHub API（可在「网络」里配置加速源 / Token 提升成功率）。检测到新版本只提示，不自动下载安装——请到 Release 页面手动下载 exe / fpk。</p>
+          <div class="upd-hot" id="updHotArea" hidden>
+            <div class="set-group-title">电脑端热更新</div>
+            <label class="set-row"><span><b>后台下载更新</b><small>检测到新版本时自动后台下载，下载完成后弹窗告知，重启软件即可完成本次更新</small></span><input type="checkbox" class="switch" id="setAutoDownload"></label>
+            <div class="upd-dl-status" id="updDlStatus" hidden><div class="upd-dl-bar"><i id="updDlBar"></i></div><span id="updDlPct">0%</span></div>
+            <div class="upd-actions">
+              <button type="button" class="mini-btn ghost" id="updDownloadBtn">立即下载更新</button>
+              <button type="button" class="mini-btn ghost" id="updRestartBtn" hidden>重启完成更新</button>
+            </div>
+          </div>
+          <div class="upd-nas" id="updNasArea" hidden>NAS 端不支持热更新：请自行下载最新 FPK 包，到官方应用商店更新。</div>
+          <p class="set-note" style="margin-top:12px">检测走 GitHub API（可在「网络」里配置加速源 / Token 提升成功率）。</p>
         </div>
 
         <div class="settings-panel" data-panel="about">
           <div class="about-top">
             <span class="about-logo"><img id="aboutLogo" src="/icon-256.png" alt=""></span>
             <div><b>幕星 MX</b><small>把片源，收进一个港湾</small></div>
-            <span class="about-ver" id="aboutVer">v0.7.0</span>
+            <span class="about-ver" id="aboutVer">v0.7.1</span>
           </div>
-          <div class="about-kv"><span>软件版本</span><b id="aboutVerKv">v0.7.0</b></div>
+          <div class="about-kv"><span>软件版本</span><b id="aboutVerKv">v0.7.1</b></div>
           <div class="about-kv"><span>上次更新</span><b id="aboutUpdated">2026-12-18</b></div>
           <div class="about-kv"><span>音乐数据</span><b>来自 星海音乐 · LX Music</b></div>
           <div class="about-kv"><span>项目地址</span><b><a href="https://github.com/CLCKING1966/muxing-mx" target="_blank" rel="noopener" class="about-feedback">GitHub · CLCKING1966/muxing-mx ↗</a></b></div>
           <div class="about-author">
-            <img class="about-avatar" src="/author-avatar.jpg?v=0.7.0" alt="作者头像">
+            <img class="about-avatar" src="/author-avatar.jpg?v=0.7.1r3" alt="作者头像">
             <div class="about-author-info">
               <span class="about-author-name"><a href="https://space.bilibili.com/3493080021863131" target="_blank" rel="noopener">@我真卜是萝莉控</a></span>
               <span class="about-author-sub"><a href="https://message.bilibili.com/#/whisper/mid3493080021863131" target="_blank" rel="noopener" class="about-feedback">问题反馈 · B站私信 ↗</a></span>
             </div>
           </div>
           <div class="about-qq" id="aboutQQCard" title="点击复制群号">
-            <span class="about-qq-ico about-qq-ico-square"><img src="/icon-black-liquid.png?v=0.7.0" alt="幕星-MX 群头像"></span>
+            <span class="about-qq-ico about-qq-ico-square"><img src="/icon-black-liquid.png?v=0.7.1r3" alt="幕星-MX 群头像"></span>
             <div class="about-qq-info">
               <b>幕星-MX · 官方QQ群</b>
               <span class="about-qq-num">群号：<code>1141113811</code></span>
@@ -1091,7 +1198,61 @@
   </div>
 </div>
 
+<div class="mx-upd-modal" id="updateNoticeModal" hidden>
+  <div class="mx-upd-box">
+    <button type="button" class="mx-upd-x" id="updNoticeX" title="关闭">×</button>
+    <div class="mx-upd-badge">发现新版本</div>
+    <h3 id="updNoticeTitle">幕星 MX 新版本</h3>
+    <div class="mx-upd-meta" id="updNoticeMeta"></div>
+    <div class="mx-upd-notes" id="updNoticeNotes"></div>
+    <label class="mx-upd-skip"><input type="checkbox" id="updNoticeSkip"> 不再提示此版本</label>
+    <div class="mx-upd-btns">
+      <button type="button" class="mini-btn ghost" id="updNoticeLater">暂不更新</button>
+      <button type="button" class="mini-btn primary" id="updNoticeGo">立即更新</button>
+    </div>
+  </div>
+</div>
+
+<div class="mx-upd-modal" id="updateReadyModal" hidden>
+  <div class="mx-upd-box">
+    <div class="mx-upd-badge">下载完成</div>
+    <h3>软件更新已下载好</h3>
+    <div class="mx-upd-meta">重启软件即可完成本次更新</div>
+    <div class="mx-upd-btns">
+      <button type="button" class="mini-btn ghost" id="updReadyLater">稍后</button>
+      <button type="button" class="mini-btn primary" id="updReadyRestart">立即重启更新</button>
+    </div>
+  </div>
+</div>
+
+<div class="mx-agree-modal" id="agreementModal" hidden>
+  <div class="mx-agree-box">
+    <div class="mx-agree-head">
+      <div><h2>幕星 MX 软件免责声明与使用协议</h2><small>v1.0 · 生效日期 2026-12-22 · 首次启动请完整阅读并确认</small></div>
+      <a href="/disclaimer.html" target="_blank" rel="noopener" class="mx-agree-link">新窗口查看完整版 ↗</a>
+    </div>
+    <div class="mx-agree-body"><iframe src="/disclaimer-view.html" title="免责声明全文"></iframe></div>
+    <div class="mx-agree-foot">
+      <label class="mx-agree-check"><input type="checkbox" id="agreeCheckbox"> 我已完整阅读并理解《幕星 MX 软件免责声明与使用协议》v1.0，特别是免责、责任限制及用户义务条款，自愿同意并遵守</label>
+      <div class="mx-agree-btns"><button type="button" class="mini-btn primary" id="agreeConfirmBtn" disabled>我已阅读并同意，继续使用</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="mx-verify-modal" id="syncCodeModal" hidden>
+  <div class="mx-verify-box">
+    <div class="mx-verify-title">配对验证码</div>
+    <div class="mx-verify-code" id="syncCodeValue">QW1145</div>
+    <div class="mx-verify-hint">把此验证码告诉另一台设备，在对方「多端同步」页填入<br>10 分钟内有效 · 仅可使用一次</div>
+    <div class="mx-verify-btns">
+      <button type="button" class="mini-btn ghost" id="syncCodeCopy">复制验证码</button>
+      <button type="button" class="mini-btn primary" id="syncCodeClose">我知道了</button>
+    </div>
+  </div>
+</div>
+
 <script src="/vendor/hls.min.js"></script>
-<script src="/app.js?v=0.7.0"></script>
+<script src="/webgl-ambient.js?v=0.7.1r3"></script>
+<script src="/app.js?v=0.7.1r3"></script>
 </body>
 </html>

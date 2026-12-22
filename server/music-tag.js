@@ -11,6 +11,37 @@ const music = require('./music');
 
 const AUDIO_EXT = /\.(mp3|m4a|flac|wav|aac|ogg|opus)$/i;
 
+/* 写 ID3v1 标签（纯 Node 零依赖）：仅 mp3 支持，追加/覆盖文件末尾固定 128 字节。
+   ID3v1: "TAG"(3) + title(30) + artist(30) + album(30) + year(4) + comment(30) + genre(1) */
+function writeId3v1(file, meta) {
+  if (!/\.mp3$/i.test(file)) return false;
+  try {
+    const stat = fs.statSync(file);
+    let fd = fs.openSync(file, 'r+');
+    let hasTag = false;
+    if (stat.size >= 128) {
+      const tail = Buffer.alloc(128);
+      fs.readSync(fd, tail, 0, 128, stat.size - 128);
+      hasTag = tail.slice(0, 3).toString('latin1') === 'TAG';
+    }
+    const field = (s, n) => {
+      // ID3v1 用 latin1；中文会乱码，故仅当纯 ASCII 时写入，避免污染
+      const v = String(s || '').replace(/[^\x20-\x7e]/g, ' ').slice(0, n);
+      const b = Buffer.alloc(n, 0x20);
+      b.write(v, 0, 'latin1');
+      return b;
+    };
+    const tag = Buffer.concat([
+      Buffer.from('TAG', 'latin1'),
+      field(meta.name, 30), field(meta.singer, 30), field(meta.album, 30),
+      field(meta.year || '', 4), field('', 30), Buffer.from([255]),
+    ]);
+    fs.writeSync(fd, tag, 0, 128, hasTag ? stat.size - 128 : stat.size);
+    fs.closeSync(fd);
+    return true;
+  } catch { return false; }
+}
+
 function parseName(file) {
   let base = path.basename(file).replace(AUDIO_EXT, '');
   // 常见格式：歌手 - 歌名 / 歌名 - 歌手 / 序号. 歌手 - 歌名
@@ -18,17 +49,18 @@ function parseName(file) {
   let singer = '', name = base;
   const dash = base.split(/\s+[-–—]\s+/);
   if (dash.length >= 2) {
-    // 判断哪边更像歌手：含"歌手/艺术家"关键词或较短的通常是歌手
+    // 下载工具通用命名：歌手 - 歌名（左边歌手、右边歌名）
     const [a, b] = dash;
-    if (a.length <= b.length) { singer = a.trim(); name = b.trim(); }
-    else { name = a.trim(); singer = b.trim(); }
+    singer = a.trim(); name = b.trim();
   }
   return { name: name.replace(/[\[\]【】()（）]/g, ' ').replace(/\s+/g, ' ').trim(), singer: singer.trim() };
 }
 
 async function saveExtras(file, meta) {
   const base = String(file).replace(AUDIO_EXT, '');
-  const result = { file: path.basename(file), lrc: false, cover: false };
+  const result = { file: path.basename(file), lrc: false, cover: false, tagged: false };
+  // 写 ID3v1 标签（歌名/歌手/专辑），让本地播放器也能显示曲目信息
+  result.tagged = writeId3v1(file, { name: meta.name, singer: meta.singer, album: meta.album, year: meta.year });
   try {
     const lines = await music.getLyric(meta.source || 'kw', String(meta.songmid || ''), { name: meta.name, singer: meta.singer });
     if (Array.isArray(lines) && lines.length) {

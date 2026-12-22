@@ -12,6 +12,9 @@ app.commandLine.appendSwitch('disable-sync');
 app.commandLine.appendSwitch('metrics-recording-only');
 app.commandLine.appendSwitch('no-first-run');
 app.commandLine.appendSwitch('disable-features', 'TranslateUI,MediaRouter,OptimizationHints,InterestFeedContentSuggestions');
+// 自适应高刷：解除 Chromium 默认 60FPS 锁，跟随显示器刷新率（120/144/165Hz）
+app.commandLine.appendSwitch('disable-frame-rate-limit');
+app.commandLine.appendSwitch('disable-gpu-vsync');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');

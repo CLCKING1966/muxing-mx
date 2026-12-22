@@ -802,6 +802,23 @@ async function fetchKwLyricLines(id) {
   return [];
 }
 
+/* 把翻译 LRC 按时间合并到原文每行（±0.8s 容差），保持 lines 结构向后兼容 */
+function mergeTrans(lines, transTxt) {
+  const tr = parseLrcText(transTxt);
+  if (!tr.length || !lines.length) return lines;
+  let j = 0;
+  for (const l of lines) {
+    while (j < tr.length - 1 && tr[j + 1].t < l.t - 0.8) j++;
+    let best = j, bestD = Math.abs(tr[j].t - l.t);
+    for (let k = j + 1; k < tr.length && tr[k].t <= l.t + 0.8; k++) {
+      const d = Math.abs(tr[k].t - l.t);
+      if (d < bestD) { bestD = d; best = k; }
+    }
+    if (bestD <= 0.8 && tr[best].text) l.trans = tr[best].text;
+  }
+  return lines;
+}
+
 async function fetchWyLyricLines(id) {
   const headers = { 'User-Agent': UA, 'Referer': 'https://music.163.com/' };
   for (const q of [`os=pc&id=${encodeURIComponent(id)}&lv=-1&kv=-1&tv=-1`, `id=${encodeURIComponent(id)}&lv=1&tv=-1`]) {
@@ -810,8 +827,9 @@ async function fetchWyLyricLines(id) {
       if (!r.ok) continue;
       const j = parseLooseJson(await r.text());
       const raw = (j && j.lrc && j.lrc.lyric) || '';
+      const trans = (j && j.tlyric && j.tlyric.lyric) || '';
       const lines = parseLrcText(raw);
-      if (lines.length) return lines;
+      if (lines.length) return mergeTrans(lines, trans);
     } catch {}
   }
   return [];
@@ -828,7 +846,10 @@ async function fetchTxLyricLines(songmid) {
     const j = parseLooseJson(await r.text());
     let raw = (j && j.lyric) || '';
     if (!raw && j && j.lyric_base64) { try { raw = Buffer.from(String(j.lyric_base64), 'base64').toString('utf8'); } catch {} }
-    return parseLrcText(raw);
+    let trans = (j && j.trans) || (j && j.translation) || '';
+    if (!trans && j && j.trans_base64) { try { trans = Buffer.from(String(j.trans_base64), 'base64').toString('utf8'); } catch {} }
+    if (!trans && j && j.translation_base64) { try { trans = Buffer.from(String(j.translation_base64), 'base64').toString('utf8'); } catch {} }
+    return mergeTrans(parseLrcText(raw), trans);
   } catch { return []; }
 }
 
@@ -837,7 +858,37 @@ async function getLyric(source, songmid, fallback) {
   const id = String(songmid || '').replace(/^MUSIC_/i, '').trim();
   if (!id) throw new Error('缺少歌曲 ID');
   let lines = source === 'wy' ? await fetchWyLyricLines(id) : (source === 'tx' ? await fetchTxLyricLines(id) : await fetchKwLyricLines(id));
-  if (lines.length) return lines;
+  if (lines.length) {
+    // 主平台无中文翻译：优先从网易云 tlyric 补译文，再试 QQ trans；保留原平台歌词不替换
+    if (!lines.some(l => l.trans) && fallback && fallback.name) {
+      const q0 = `${fallback.name} ${fallback.singer || ''}`.trim();
+      const toLrc = arr => arr.filter(x => x.trans).map(x => {
+        const mm = String(Math.floor(x.t / 60)).padStart(2, '0');
+        const ss = String(Math.floor(x.t % 60)).padStart(2, '0');
+        const cs = String(Math.round((x.t % 1) * 100)).padStart(2, '0');
+        return `[${mm}:${ss}.${cs}]${x.trans}`;
+      }).join('\n');
+      try {
+        const wy0 = await searchWy(q0, 1, 3);
+        const hitWy = ((wy0 && wy0.list) || []).find(x => x && x.songmid);
+        if (hitWy) {
+          const trTxt = toLrc(await fetchWyLyricLines(String(hitWy.songmid)));
+          if (trTxt) lines = mergeTrans(lines, trTxt);
+        }
+      } catch {}
+      if (!lines.some(l => l.trans)) {
+        try {
+          const tx0 = await searchTx(q0, 1, 3);
+          const hitTx = ((tx0 && tx0.list) || []).find(x => x && x.songmid);
+          if (hitTx) {
+            const trTxt = toLrc(await fetchTxLyricLines(String(hitTx.songmid)));
+            if (trTxt) lines = mergeTrans(lines, trTxt);
+          }
+        } catch {}
+      }
+    }
+    return lines;
+  }
   // 主平台无歌词：按「歌名 + 歌手」到其它平台找同名歌的歌词（LX 多平台歌词回退思路）
   const name = String((fallback && fallback.name) || '').trim();
   if (!name) return lines;

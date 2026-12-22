@@ -15,6 +15,11 @@ const logger = require('./logger');
 const rank = require('./rank');
 const net = require('./net');
 const dp = require('./dongpian');
+const listenTime = require('./listen-time');
+const watchTime = require('./watch-time');
+const sync = require('./sync');
+const agreement = require('./agreement');
+const hotUpdate = require('./hot-update');
 
 process.on('uncaughtException', (err) => {
   logger.error('crash', '未捕获异常：' + ((err && (err.stack || err.message)) || err));
@@ -463,6 +468,181 @@ app.post('/api/music/scripts', async (req, res) => {
 app.delete('/api/music/scripts/:file', (req, res) => {
   try { res.json({ ok: true, scripts: music.repo.remove(req.params.file) }); }
   catch (e) { apiErr(res, 400, e.message || '删除失败'); }
+});
+
+/* ================= 免责声明签署（首次启动必须签署） ================= */
+app.get('/api/agreement', (req, res) => res.json({ ok: true, ...agreement.read() }));
+app.post('/api/agreement', (req, res) => res.json({ ok: true, ...agreement.sign() }));
+
+/* ================= 多端同步（邀请码配对，互为服务器） ================= */
+app.get('/api/sync/state', (req, res) => {
+  res.json({ ok: true, identity: require('./identity').read(), config: sync.config(), ips: sync.localIps(), port: PORT });
+});
+app.post('/api/sync/identity', (req, res) => {
+  const b = req.body || {};
+  let id = require('./identity').read();
+  if (b.resetCode) id = require('./identity').resetCode();
+  if (b.deviceName) id = require('./identity').setName(b.deviceName);
+  res.json({ ok: true, identity: id });
+});
+app.get('/api/sync/hello', (req, res) => {
+  if (!sync.checkCode(req.query.code)) return apiErr(res, 403, '邀请码不对');
+  const id = require('./identity').read();
+  res.json({ ok: true, deviceId: id.deviceId, deviceName: id.deviceName });
+});
+app.post('/api/sync/challenge', (req, res) => {
+  res.json({ ok: true, code: sync.createChallenge(), ttlMin: 10 });
+});
+app.post('/api/sync/verify', (req, res) => {
+  if (!sync.checkCode(req.query.code)) return apiErr(res, 403, '邀请码不对');
+  if (!sync.verifyChallenge((req.body || {}).verifyCode)) return apiErr(res, 400, '验证码不对、已使用或已超过 10 分钟');
+  res.json({ ok: true });
+});
+app.post('/api/sync/peer-add', (req, res) => {
+  if (!sync.checkCode(req.query.code)) return apiErr(res, 403, '邀请码不对');
+  const b = req.body || {};
+  if (!b.deviceId) return apiErr(res, 400, '缺少设备 ID');
+  let url = '';
+  try { url = sync.safeUrl(b.url); } catch {}
+  const c = sync.config();
+  sync.upsertPeer(c, { deviceId: String(b.deviceId), name: String(b.deviceName || '未命名设备').slice(0, 24), url, code: '', lastSync: '' });
+  res.json({ ok: true, peers: sync.config().peers });
+});
+app.get('/api/sync/payload', (req, res) => {
+  if (!sync.checkCode(req.query.code)) return apiErr(res, 403, '邀请码不对');
+  res.json({ ok: true, payload: sync.buildPayload() });
+});
+app.post('/api/sync/push', (req, res) => {
+  if (!sync.checkCode(req.query.code)) return apiErr(res, 403, '邀请码不对');
+  const b = req.body || {};
+  const items = sync.mergePayload(b.payload, sync.config().items);
+  // 登记推过来的设备（若尚未配对且带了地址）
+  res.json({ ok: true, items, payload: sync.buildPayload() });
+});
+app.post('/api/sync/pair', async (req, res) => {
+  try { res.json({ ok: true, ...(await sync.pair(req.body || {})) }); }
+  catch (e) { apiErr(res, 400, e.message || '配对失败'); }
+});
+app.post('/api/sync/run', async (req, res) => {
+  try {
+    const id = (req.body || {}).deviceId;
+    if (id) res.json({ ok: true, result: await sync.syncPeer(id) });
+    else res.json({ ok: true, ...(await sync.syncAll()) });
+  } catch (e) { apiErr(res, 400, e.message || '同步失败'); }
+});
+app.post('/api/sync/peers/remove', (req, res) => {
+  const c = sync.config();
+  c.peers = c.peers.filter(x => x.deviceId !== (req.body || {}).deviceId);
+  sync.saveCfg(c);
+  res.json({ ok: true, peers: c.peers });
+});
+app.post('/api/sync/config', (req, res) => {
+  const c = sync.config(), b = req.body || {};
+  if (b.autoSync !== undefined) c.autoSync = !!b.autoSync;
+  if (b.intervalMin !== undefined) c.intervalMin = Math.max(1, Math.min(60, Number(b.intervalMin) || 5));
+  if (b.items && typeof b.items === 'object') c.items = { ...c.items, ...b.items };
+  sync.saveCfg(c);
+  res.json({ ok: true, config: c });
+});
+app.get('/api/sync/client-state', (req, res) => {
+  res.json({ ok: true, state: sync.readClientState() });
+});
+app.put('/api/sync/client-state', (req, res) => {
+  res.json({ ok: true, state: sync.mergeClientState((req.body || {}).state) });
+});
+sync.startAutoSync();
+
+/* ================= 听歌时间（毫秒级精确累计，只累加不覆盖，无编辑/清零入口） ================= */
+app.get('/api/listen-time', (req, res) => {
+  res.json({ ok: true, ...listenTime.summary() });
+});
+app.get('/api/watch-time', (req, res) => {
+  res.json({ ok: true, ...watchTime.summary() });
+});
+app.post('/api/watch-time/add', (req, res) => {
+  try {
+    const r = watchTime.add((req.body || {}).ms);
+    res.json({ ok: true, ...r });
+  } catch (e) { apiErr(res, 400, e.message || '记录失败'); }
+});
+app.post('/api/listen-time/add', (req, res) => {
+  try {
+    const b = req.body || {};
+    const r = listenTime.add(b.ms, { key: b.key, name: b.name, singer: b.singer, album: b.album });
+    res.json({ ok: true, ...r });
+  } catch (e) { apiErr(res, 400, e.message || '记录失败'); }
+});
+function parseListenImport(text) {
+  const s = String(text || '').trim();
+  if (!s) return [];
+  let arr = null;
+  if (s.startsWith('[') || s.startsWith('{')) {
+    try {
+      const j = JSON.parse(s);
+      if (Array.isArray(j)) arr = j;
+      else if (Array.isArray(j.items)) arr = j.items;
+      else if (Array.isArray(j.data)) arr = j.data;
+      else if (Array.isArray(j.tracks && j.tracks.track)) arr = j.tracks.track;
+    } catch {}
+  }
+  if (!arr) {
+    const lines = s.split(/\r?\n/).filter(Boolean);
+    const head = lines[0].split(',').map(x => x.trim().toLowerCase());
+    const ci = (...keys) => head.findIndex(h => keys.some(k => h.includes(k)));
+    const iName = ci('歌名', '歌曲', 'name', 'track', 'title');
+    const iSinger = ci('歌手', '艺术家', 'singer', 'artist');
+    const iMs = ci('ms', '毫秒');
+    const iSec = ci('秒', 'second', 'sec');
+    const iMin = ci('分', 'minute', 'min');
+    if (iName < 0) return [];
+    arr = lines.slice(1).map(line => {
+      const c = line.split(',').map(x => x.trim().replace(/^"|"$/g, ''));
+      const ms = iMs >= 0 ? Number(c[iMs]) : (iSec >= 0 ? Number(c[iSec]) * 1000 : (iMin >= 0 ? Number(c[iMin]) * 60000 : 0));
+      return { name: c[iName], singer: iSinger >= 0 ? c[iSinger] : '', ms };
+    });
+  }
+  return (arr || []).map(x => {
+    if (!x || typeof x !== 'object') return null;
+    const meta = (x.track_metadata && typeof x.track_metadata === 'object') ? x.track_metadata
+      : (x.track && typeof x.track === 'object') ? x.track : x;
+    const name = x.name || x.title || x.track_name || meta.track_name || meta.name;
+    let singer = x.singer || x.artist || x.artist_name || meta.artist_name || meta.singer || meta.artist;
+    if (singer && typeof singer === 'object') singer = singer['#text'] || singer.name || '';
+    const ms = x.ms != null ? Number(x.ms)
+      : x.ms_played != null ? Number(x.ms_played)
+      : x.seconds != null ? Number(x.seconds) * 1000
+      : x.minutes != null ? Number(x.minutes) * 60000
+      : x.duration != null ? Number(x.duration) * 1000 : 0;
+    const playedAt = x.playedAt || x.endTime || x.date || x.ts;
+    return name && Number.isFinite(ms) && ms > 0 ? { name: String(name), singer: String(singer || ''), ms, playedAt } : null;
+  }).filter(Boolean);
+}
+app.post('/api/listen-time/import', (req, res) => {
+  try {
+    const b = req.body || {};
+    const items = Array.isArray(b.items) ? b.items : parseListenImport(b.text);
+    if (!items.length) return apiErr(res, 400, '没有识别到有效的听歌记录（需含歌名与明确时长）');
+    const r = listenTime.importRecords(items, b.source || 'import');
+    res.json({ ok: true, ...r, ...listenTime.summary() });
+  } catch (e) { apiErr(res, 400, e.message || '导入失败'); }
+});
+
+app.get('/api/music/suggest', async (req, res) => {
+  const wd = String(req.query.wd || '').trim();
+  if (!wd || wd.length > 60) return res.json({ ok: true, items: [] });
+  try {
+    const url = 'https://c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg?format=json&inCharset=utf-8&outCharset=utf-8&platform=yqq.json&key=' + encodeURIComponent(wd);
+    const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36', Referer: 'https://y.qq.com/' }, signal: AbortSignal.timeout(6000) });
+    const j = await r.json();
+    const list = (j && j.data && j.data.song && j.data.song.itemlist) || [];
+    const items = list.slice(0, 8).map(x => ({
+      name: String(x.name || '').replace(/<[^>]+>/g, ''),
+      singer: String(x.singer || '').replace(/<[^>]+>/g, ''),
+      mid: String(x.mid || ''),
+      source: 'tx'
+    })).filter(x => x.name);
+    res.json({ ok: true, items });
+  } catch { res.json({ ok: true, items: [] }); }
 });
 
 app.get('/api/music/search', async (req, res) => {
@@ -1476,6 +1656,26 @@ app.get('/api/update/check', async (req, res) => {
     const r = await net.checkUpdate();
     res.json(r);
   } catch (e) { res.json({ ok: false, error: (e && e.message) || String(e) }); }
+});
+app.get('/api/update/status', (req, res) => res.json({ ok: true, ...hotUpdate.status() }));
+app.post('/api/update/config', (req, res) => {
+  res.json({ ok: true, ...hotUpdate.setConfig({ autoDownload: !!(req.body || {}).autoDownload }) });
+});
+app.post('/api/update/reset', (req, res) => { hotUpdate.resetStatus(); res.json({ ok: true, ...hotUpdate.status() }); });
+app.post('/api/update/download', async (req, res) => {
+  try {
+    const s = hotUpdate.status();
+    if (s.ready && (!req.body || !req.body.force)) return res.json({ ok: true, ...s });
+    const r = await net.checkUpdate();
+    if (!r.ok) throw new Error(r.error || '检测更新失败');
+    if (!r.hasUpdate && !(req.body || {}).force) return res.json({ ok: true, noUpdate: true, ...s });
+    const st = await hotUpdate.startDownload(r);
+    res.json({ ok: true, ...st });
+  } catch (e) { apiErr(res, 400, e.message || '下载失败'); }
+});
+app.post('/api/update/apply-restart', (req, res) => {
+  try { res.json({ ok: true, ...hotUpdate.applyAndRestart() }); }
+  catch (e) { apiErr(res, 400, e.message || '重启更新失败'); }
 });
 
 // ---------------- 运行日志 ----------------
