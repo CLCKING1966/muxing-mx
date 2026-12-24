@@ -839,20 +839,40 @@ html[data-theme="eva"] .track-play, html[data-theme="eva"] .track-dl { border-ra
 .music-player { position: relative; overflow: hidden; }
 .mp-visual {
   position: absolute !important; left: 0; right: 0; bottom: 0; width: 100% !important; height: 58px !important;
-  pointer-events: none; z-index: 0 !important; opacity: .55;
-  -webkit-mask-image: linear-gradient(to top, #000 0%, #000 45%, transparent 100%);
-  mask-image: linear-gradient(to top, #000 0%, #000 45%, transparent 100%);
+  pointer-events: none; z-index: 0 !important; opacity: .82;
+  -webkit-mask-image: linear-gradient(to top, #000 0%, #000 88%, transparent 100%);
+  mask-image: linear-gradient(to top, #000 0%, #000 88%, transparent 100%);
+  filter: saturate(1) brightness(.98);
 }
 .music-player > :not(.mp-visual):not(audio) { position: relative; z-index: 2 !important; }
+/* 频谱再亮也不压字：歌名加阴影，时间垫深色胶囊，进度条提高层级 */
+.music-player .mp-name, .music-player .mp-sub { text-shadow: 0 1px 5px rgba(0, 0, 0, .9), 0 0 12px rgba(0, 0, 0, .7); }
+.music-player .mp-time {
+  background: rgba(10, 12, 18, .78); border-radius: 6px; padding: 1px 6px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .9);
+}
+.music-player .mp-seek { position: relative; z-index: 3; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .9)); }
 .music-player {
   position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 45;
   width: min(1180px, calc(100vw - 32px));
   display: flex; flex-wrap: nowrap !important; align-items: center; gap: 12px; padding: 8px 14px;
   min-height: 56px;
-  background: var(--glass); backdrop-filter: blur(12px) saturate(1.3); -webkit-backdrop-filter: blur(12px) saturate(1.3);
-  border: 1px solid var(--border-strong); border-radius: 16px; box-shadow: var(--shadow);
+  background: linear-gradient(145deg, rgba(255,255,255,.2), rgba(255,255,255,.07) 48%, rgba(255,255,255,.13));
+  backdrop-filter: blur(26px) saturate(210%); -webkit-backdrop-filter: blur(26px) saturate(210%);
+  border: 1.5px solid rgba(255,255,255,.46); border-radius: 16px;
+  box-shadow: inset 0 1.5px 1px rgba(255,255,255,.55), inset 0 -1px 1px rgba(255,255,255,.12), 0 14px 40px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.06);
 }
 .music-player > audio { display: none !important; }   /* audio 元素不参与 flex 布局 */
+.music-player::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  z-index: 1; opacity: .6;
+  background: linear-gradient(135deg, rgba(255,255,255,.28) 0%, rgba(255,255,255,.05) 32%, transparent 60%, rgba(255,255,255,.1) 100%);
+}
+.music-player::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  z-index: 1; opacity: .26; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+}
 .music-player .mp-lyric { max-width: 220px; }
 html[data-theme="eva"] .music-player { border-radius: 0; border-color: var(--accent); }
 
@@ -919,11 +939,12 @@ body.md-active .music-player.floating { display: none !important; }
 .music-player.floating .mp-lyric { display: none; }
 .music-player.floating .mp-actions { gap: 6px; }
 .music-player.floating .mp-actions .mini-btn { padding: 4px 8px; font-size: 11px; }
-/* 浮动小窗：频谱压低沉底，绝不盖住歌名/文字 */
+/* 浮动小窗：同款音频律动，沉底渐变 + 高亮，不盖文字 */
 .music-player.floating .mp-visual {
-  height: 26px !important; opacity: .38 !important;
-  -webkit-mask-image: linear-gradient(to top, #000 0%, transparent 100%) !important;
-  mask-image: linear-gradient(to top, #000 0%, transparent 100%) !important;
+  height: 44px !important; opacity: .78 !important;
+  -webkit-mask-image: linear-gradient(to top, #000 0%, #000 88%, transparent 100%) !important;
+  mask-image: linear-gradient(to top, #000 0%, #000 88%, transparent 100%) !important;
+  filter: saturate(1) brightness(.98);
 }
 /* 最大化窗口：紧凑播放条移到左下角 */
 .music-player.floating.float-corner {
@@ -1375,6 +1396,11 @@ html.perf-lite .poster, html.perf-lite .poster img { transition: none !important
 html.perf-lite .dl-bar-fill::after { display: none !important; }
 html.perf-lite .hero-art { box-shadow: none !important; }
 html.perf-lite .card:hover .poster { transform: none !important; }
+/* 低配/手机彻底关闭毛玻璃高斯模糊：HD630 与手机 GPU 最大耗电源；半透底色与全部功能保留 */
+html.perf-lite *, html.perf-lite *::before, html.perf-lite *::after {
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+html.perf-lite .bg-decor::after { filter: none !important; opacity: .22 !important; }
 
 /* ==========================================================
    鸿蒙字体（HarmonyOS Sans SC）
@@ -1898,7 +1924,10 @@ html.perf-lite.liquid .card::before, html.perf-lite.liquid .rank-card::before, h
   .log-list { max-height: 60vh; }
 }
 @media (max-width: 420px) {
-  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 6px; }
+  .card-meta { padding: 6px 1px 0; }
+  .card-title { font-size: 11.5px !important; line-height: 1.3; }
+  .card-sub { font-size: 10px; gap: 3px; }
   .hero-title { font-size: 22px; }
   .mode-btn { padding: 0 9px; }
   .track-album, .track-q { display: none; }
@@ -2154,7 +2183,10 @@ html.no-anim .hero-title.slogan-fade { animation: none; }
   .rank-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
 }
 @media (max-width: 420px) {
-  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 9px !important; }
+  .grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px 6px !important; }
+  .card-meta { padding: 6px 1px 0 !important; }
+  .card-title { font-size: 11.5px !important; line-height: 1.3 !important; }
+  .card-sub { font-size: 10px !important; gap: 3px !important; }
   .track { grid-template-columns: 20px minmax(0, 1.7fr) minmax(0, 1fr) !important; }
   .track-dur { display: none !important; }
   .hero-title { font-size: 22px !important; }
@@ -2708,8 +2740,17 @@ html[data-theme="eva"] .ps-title::before { background: var(--accent); box-shadow
 .mp-cover { padding: 0; cursor: pointer; transition: transform .2s var(--ease), box-shadow .2s var(--ease); }
 .mp-cover:hover { transform: scale(1.06); box-shadow: 0 0 0 2px var(--accent-soft); }
 .mp-ctl { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
-.mp-play { width: 30px; height: 30px; flex-shrink: 0; display: grid; place-items: center; border: 1.5px solid var(--accent); border-radius: 999px; background: transparent; color: var(--accent); cursor: pointer; transition: all .15s var(--ease); }
-.mp-play:hover { background: var(--accent-soft); }
+/* 播放/暂停键：透明液态玻璃（正圆、通透折射高光、图标居中不歪） */
+.mp-play {
+  width: 32px; height: 32px; flex-shrink: 0; display: grid; place-items: center;
+  border: 1px solid rgba(255,255,255,.5); border-radius: 999px;
+  background: linear-gradient(145deg, rgba(255,255,255,.28), rgba(255,255,255,.07) 55%, rgba(255,255,255,.16));
+  backdrop-filter: blur(10px) saturate(190%); -webkit-backdrop-filter: blur(10px) saturate(190%);
+  box-shadow: inset 0 1.5px 2px rgba(255,255,255,.55), inset 0 -2px 4px rgba(0,0,0,.28), 0 3px 10px rgba(0,0,0,.3);
+  color: #fff; cursor: pointer; transition: all .15s var(--ease);
+}
+.mp-play:hover { background: linear-gradient(145deg, rgba(255,255,255,.38), rgba(255,255,255,.14)); }
+html[data-theme="light"] .mp-play { color: #1e293b; border-color: rgba(255,255,255,.95); }
 .mp-seek, .disc-seek {
   appearance: none; -webkit-appearance: none; height: 4px; border-radius: 999px;
   background: var(--panel-3); cursor: pointer; outline: none;
@@ -3651,16 +3692,17 @@ html[data-theme="eva"] .about-qq { border-radius: 0; clip-path: polygon(0 0, 100
   pointer-events: none; z-index: 2; opacity: .9;
 }
 
-/* 频谱作为唱片页主区域背景：从工具行上沿升起，铺满封面/歌词区下半部，顶到红框位置。
+/* 频谱作为唱片页底部托底氛围：压低高度与渐隐范围，只在工具行上沿留一段律动，不顶到封面/歌词区。
    放在内容层之下（z-index:0），不遮挡歌词；半透明可穿透点击。 */
 .disc-box > .visual-canvas {
   position: absolute !important; left: 0; right: 0;
   bottom: 108px !important;              /* 停在工具行上沿之上 */
-  width: 100% !important; height: 320px !important;   /* 足够高，柱子能顶到歌词区中部 */
+  width: 100% !important; height: 150px !important;   /* 压低到托底高度，不再冲上封面 */
   z-index: 0 !important; pointer-events: none;
   background: transparent !important; border: 0 !important;
-  -webkit-mask-image: linear-gradient(to top, #000 0%, #000 55%, transparent 100%);
-  mask-image: linear-gradient(to top, #000 0%, #000 55%, transparent 100%);
+  opacity: .68;
+  -webkit-mask-image: linear-gradient(to top, #000 0%, #000 42%, transparent 100%);
+  mask-image: linear-gradient(to top, #000 0%, #000 42%, transparent 100%);
 }
 .disc-box > .disc-foot { position: relative; z-index: 1 !important; background: transparent !important; }
 .disc-box > .disc-main, .disc-box > .disc-tools, .disc-box > .disc-head { z-index: 1 !important; }
@@ -4547,6 +4589,17 @@ html.spectrum-lyric .lyric-line.active .lyric-trans { color: inherit; opacity: .
 .ms-singer { margin-left: auto; font-size: 11.5px; color: var(--muted); max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html[data-theme="light"] .music-suggest { background: rgba(255,255,255,.98); border-color: rgba(0,0,0,.1); }
 html[data-theme="light"] .ms-item:hover, html[data-theme="light"] .ms-item.active { background: rgba(0,0,0,.06); }
+/* 手机端搜索建议：液态玻璃 + 严格不溢出 + 歌名/歌手省略 */
+html.mobile .music-suggest {
+  max-width: calc(100vw - 16px); box-sizing: border-box;
+  background: linear-gradient(160deg, #222636, #141722) !important;
+  border: 1px solid rgba(255,255,255,.24) !important;
+  box-shadow: inset 0 1px 1px rgba(255,255,255,.18), 0 14px 36px rgba(0,0,0,.55) !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+html.mobile .ms-item { gap: 8px; padding: 8px 10px; }
+html.mobile .ms-name { flex: 1 1 auto; min-width: 0; }
+html.mobile .ms-singer { flex: 0 1 auto; max-width: 36%; min-width: 0; }
 /* 唱片页播放进度：白色半透填充 + 清晰时间，一眼看出播到哪（先生 20:56） */
 .disc-seek {
   height: 6px !important;
@@ -4974,7 +5027,6 @@ html[data-theme="light"].liquid:not(.perf-lite) .lx-side { background: linear-gr
   .music-player .mp-seek { flex: 1 1 auto !important; min-width: 0 !important; }
   .music-player .mp-time { flex: 0 0 auto !important; }
   .music-player .mp-lyric, .music-player .mp-actions { display: none !important; }
-  .music-player .mp-visual { opacity: .25 !important; }
 }
 @media (max-width: 520px) {
   body.md-active { padding-bottom: 106px !important; }
@@ -5010,3 +5062,522 @@ html[data-theme="light"] .disc-bubble-toggle {
 @media (max-width: 820px) {
   .disc-bubble-toggle { padding: 3px 8px; gap: 5px; font-size: 10px; }
 }
+
+/* ==========================================================
+   手机端统一修复（v0.7.1-mobile）：hidden 生效 / 等比缩放 / 安全区 / 播放栏 / 设置导航
+   ========================================================== */
+[hidden] { display: none !important; }
+
+html.mobile {
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+/* 标准视口 + 纯 CSS 紧凑化：不依赖 zoom/viewport 缩放，杜绝 WebView 裁切与留白 */
+html.mobile {
+  --ui-scale: 1;
+  --ui-inv: 1;
+  zoom: 1 !important;
+  width: 100% !important;
+}
+
+/* 刘海屏 / 挖孔 / 手势条安全区（JS 注入原生 insets 时用 --ui-inv 抵消 zoom） */
+html.mobile .topbar, html.mobile header.app-head {
+  padding-top: calc(var(--sat) * var(--ui-inv) + 6px) !important;
+}
+html.mobile .foot {
+  padding-bottom: calc((20px + var(--sab)) * var(--ui-inv) + 76px) !important;
+}
+/* 页脚状态行：品牌粗体 + 状态等宽科技感，明显区别于正文 */
+html.mobile .foot {
+  font-family: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: 10.5px; font-weight: 500; letter-spacing: .01em;
+  gap: 4px 8px; color: var(--muted);
+}
+html.mobile #footBrand {
+  font-family: "HarmonyOS Sans SC", -apple-system, sans-serif;
+  font-size: 12px; font-weight: 700; letter-spacing: .02em; color: var(--text-2);
+}
+html.mobile #footStatus { font-variant-numeric: tabular-nums; opacity: .85; }
+
+/* 播放栏：统一贴底 + 避开手势条；没放歌时由 [hidden] 彻底隐藏 */
+html.mobile .music-player {
+  left: 8px !important; right: 8px !important;
+  bottom: calc((var(--sab) + 8px) * var(--ui-inv)) !important;
+  width: auto !important; transform: none !important;
+  z-index: 60 !important;
+}
+html.mobile .mini-dock {
+  left: 8px !important;
+  bottom: calc((var(--sab) + 8px) * var(--ui-inv)) !important;
+}
+html.mobile body:not(.mp-visible) .music-page.lx { padding-bottom: 24px !important; }
+html.mobile body:not(.mp-visible) .foot { padding-bottom: calc((20px + var(--sab)) * var(--ui-inv)) !important; }
+
+/* 设置页：覆盖 3831 行 width:172px !important，恢复单行横滑标签 + 全屏弹窗 */
+html.mobile #settingsModal { padding: 0 !important; }
+html.mobile .mx-settings {
+  width: 100% !important; height: 100% !important; max-height: 100% !important;
+  border-radius: 0 !important;
+}
+html.mobile .settings-body {
+  flex-direction: column !important; min-height: 0;
+}
+html.mobile .settings-nav {
+  width: 100% !important; height: auto !important;
+  flex-direction: row !important; flex-wrap: nowrap !important;
+  flex-shrink: 0 !important;
+  border-right: 0 !important; border-bottom: 1px solid var(--border) !important;
+  overflow-x: auto !important; overflow-y: hidden !important;
+  -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  gap: 6px !important;
+  padding: calc(var(--sat) * var(--ui-inv) + 6px) 10px 6px !important;
+}
+html.mobile .settings-nav::-webkit-scrollbar { display: none; }
+html.mobile .settings-nav .ui-glider { top: 0 !important; }
+html.mobile .settings-nav .set-tab {
+  flex: 0 0 auto !important;
+  height: 34px !important; padding: 0 14px !important;
+  font-size: 13px !important; border-radius: 999px !important;
+  width: auto !important;
+}
+html.mobile .settings-panels {
+  width: 100% !important; flex: 1 1 auto !important;
+  min-height: 0 !important; overflow-y: auto;
+  padding: 12px 12px 28px !important;
+}
+
+/* 弹窗避开刘海与手势条 */
+html.mobile .mx-upd-box { max-height: calc(100dvh * var(--ui-inv) - 32px); overflow-y: auto; }
+
+/* 3 列搜索卡片：角标避开收藏按钮，不换行、不重叠；副标题只留来源，杜绝裁切 */
+html.mobile .p-badges {
+  left: 6px !important; right: 38px !important;
+  gap: 4px !important; justify-content: flex-start !important;
+}
+html.mobile .p-badge {
+  height: 18px !important; padding: 0 5px !important;
+  font-size: 9px !important; border-radius: 5px !important; white-space: nowrap !important;
+}
+html.mobile .p-badges .p-badge:not(.multi) { display: none !important; }
+html.mobile .p-fav {
+  width: 26px !important; height: 26px !important;
+  top: 5px !important; right: 5px !important; font-size: 12px !important;
+}
+html.mobile .card-sub > span:not(.src) { display: none !important; }
+
+/* 手机轻量模式关掉毛玻璃后，抽屉/弹窗改实底，杜绝背景主页文字透出叠字 */
+html.mobile .drawer-mask { background: rgba(2, 3, 6, .88) !important; backdrop-filter: none !important; }
+html.mobile .drawer-panel,
+html.mobile .settings-box,
+html.mobile .player-box {
+  background: var(--panel) !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+html.mobile .modal-mask {
+  background: rgba(2, 3, 6, .88) !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+html.mobile .drawer-topbar { padding-top: calc(var(--sat) * var(--ui-inv) + 12px) !important; }
+html.mobile .drawer-label { font-size: 12px !important; letter-spacing: .1em !important; }
+html.mobile .detail-body { padding: 16px 14px 40px !important; }
+/* 修正 .detail-hero > * 优先级压过 .detail-bg 导致模糊背景层变成 relative 占 230px 空白 */
+.detail-hero > .detail-bg { position: absolute !important; }
+html.mobile .detail-bg { display: none !important; }
+html.mobile .detail-hero { gap: 14px !important; }
+html.mobile .detail-poster { width: 128px !important; aspect-ratio: 2 / 3 !important; }
+html.mobile .detail-info { width: 100% !important; }
+html.mobile .detail-title { font-size: 20px !important; margin: 0 0 8px !important; }
+/* 详情抽屉：强制宽度封顶与横向禁溢出，杜绝左右裁切/偏移 */
+html.mobile .detail-drawer .drawer-panel {
+  width: 100% !important; max-width: 100% !important;
+  overflow-x: hidden !important;
+}
+html.mobile .detail-body {
+  width: 100% !important; max-width: 100% !important;
+  overflow-x: hidden !important; overflow-y: auto !important;
+  box-sizing: border-box !important;
+}
+html.mobile .detail-hero, html.mobile .detail-info, html.mobile .detail-meta,
+html.mobile .detail-source-line, html.mobile .detail-actions, html.mobile .src-switch {
+  max-width: 100% !important; box-sizing: border-box !important; flex-wrap: wrap !important;
+}
+html.mobile .detail-desc { white-space: normal !important; word-break: break-word !important; }
+html.mobile .detail-poster {
+  width: 128px !important; max-width: 128px !important; flex: 0 0 128px !important;
+}
+
+/* 手机省电模式保留胶囊 Q 弹滑动（点击瞬间 0.5s，开销极低），只关全屏装饰动画 */
+html.mobile.perf-lite .ui-glider,
+html.mobile.perf-lite .music-mode-glider {
+  transition: transform .55s cubic-bezier(.34, 1.42, .64, 1),
+              width .55s cubic-bezier(.34, 1.42, .64, 1),
+              opacity .3s ease !important;
+}
+html.mobile.perf-lite .ui-glider-core.squashing {
+  animation: gliderSquash .55s cubic-bezier(.3, .7, .3, 1) both !important;
+  animation-duration: .55s !important;
+  animation-iteration-count: 1 !important;
+}
+
+/* 手机端设置导航精修：柔和底色 + 液态玻璃胶囊 + 细腻高光，去掉生硬分隔线 */
+html.mobile .settings-nav {
+  background: linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.012)) !important;
+  border-bottom: 1px solid rgba(255,255,255,.09) !important;
+}
+html.mobile .settings-nav .set-tab {
+  color: var(--muted) !important;
+  font-weight: 600 !important;
+  letter-spacing: .01em;
+  border: 1px solid transparent !important;
+}
+html.mobile .settings-nav .set-tab.active {
+  color: var(--accent-ink) !important;
+  font-weight: 800 !important;
+}
+html.mobile .settings-nav .ui-glider-core {
+  border-radius: 11px !important;
+  background: linear-gradient(145deg, rgba(255,255,255,.96), rgba(226,232,246,.84)) !important;
+  box-shadow: inset 0 1px 1px #fff, inset 0 -2px 6px rgba(15,23,42,.12),
+              0 3px 14px rgba(0,0,0,.32), 0 0 0 1px rgba(255,255,255,.35) !important;
+}
+html.mobile .settings-nav .ui-glider-core::after {
+  opacity: .65 !important;
+}
+
+/* 手机端选中态文字统一白色 + 阴影，胶囊改深灰液态玻璃，对比更清晰 */
+html.mobile .settings-nav .set-tab.active,
+html.mobile .has-glider .mode-btn.active,
+html.mobile .has-glider .platform-btn.active,
+html.mobile .has-glider .lx-nav.active,
+html.mobile .has-glider .dss-btn.active {
+  color: #fff !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, .5) !important;
+}
+html.mobile .settings-nav .ui-glider-core {
+  background: linear-gradient(145deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, .12)) !important;
+  border: 1px solid rgba(255, 255, 255, .42) !important;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, .55), 0 4px 16px rgba(0, 0, 0, .35) !important;
+}
+/* 关于页及次要文字字体精修：统一 HarmonyOS Sans SC，规范字重行高 */
+html.mobile .about-kv, html.mobile .about-kv b, html.mobile .about-top small,
+html.mobile .about-author-sub, html.mobile .about-qq-info b, html.mobile .about-qq-num {
+  font-family: "HarmonyOS Sans SC", -apple-system, sans-serif !important;
+}
+html.mobile .about-kv { font-size: 12.5px; line-height: 1.5; color: var(--text-2); }
+html.mobile .about-kv b { font-size: 12.5px; font-weight: 600; color: var(--text); }
+html.mobile .about-top b { font-size: 17px; font-weight: 700; }
+html.mobile .about-qq-info b { font-size: 14px; font-weight: 600; }
+html.mobile .mini-btn.ghost { color: var(--text) !important; }
+
+/* 手机端头像选择器（绕过 WebView 无文件选择器） */
+.avatar-picker-box {
+  position: relative; z-index: 2; flex: 0 0 auto;
+  width: min(420px, calc(100vw - 24px)); padding: 18px;
+  background: var(--panel) !important; border-radius: 18px;
+  border: 1px solid var(--border-strong); box-shadow: var(--shadow);
+}
+.ap-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.ap-head b { font-size: 16px; font-weight: 700; color: var(--text); }
+.ap-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+.ap-item { border: 2px solid transparent; border-radius: 14px; overflow: hidden; padding: 0; background: none; cursor: pointer; }
+.ap-item.on, .ap-item:active { border-color: var(--accent); }
+.ap-item img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; border-radius: 12px; }
+.ap-custom { display: flex; flex-direction: column; gap: 10px; }
+.ap-custom input { height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 14px; }
+.ap-colors { display: flex; gap: 8px; flex-wrap: wrap; }
+.ap-color { width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+.ap-color.on { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
+/* 手机端点按清除 WebView 默认方框高亮与焦点描边 */
+html.mobile button, html.mobile .ap-color, html.mobile .ap-item, html.mobile .cp-swatch {
+  -webkit-tap-highlight-color: transparent !important;
+  outline: none !important;
+}
+html.mobile button:focus, html.mobile .ap-color:focus, html.mobile .ap-item:focus, html.mobile .cp-swatch:focus {
+  outline: none !important;
+}
+
+/* ===== 手机端等比紧凑化（标准 viewport，尺寸约 0.86 倍，铺满无裁切） ===== */
+html.mobile .topbar { padding: 6px 8px !important; gap: 6px !important; }
+html.mobile .brand-mark { width: 30px !important; height: 30px !important; }
+html.mobile .brand-mark img { width: 30px !important; height: 30px !important; }
+html.mobile .top-actions .icon-btn { width: 32px !important; height: 32px !important; }
+html.mobile .mode-switch { padding: 3px !important; }
+html.mobile .mode-btn { height: 30px !important; padding: 0 11px !important; font-size: 11.5px !important; }
+html.mobile .searchbar { height: 36px !important; }
+html.mobile .searchbar input { font-size: 13px !important; }
+html.mobile .search-submit { padding: 0 10px !important; font-size: 12px !important; }
+html.mobile .chip { height: 29px !important; padding: 0 10px !important; font-size: 11.5px !important; }
+html.mobile .hero { padding: 14px 10px !important; }
+html.mobile .hero-title { font-size: 20px !important; }
+html.mobile .hero-desc { font-size: 12px !important; line-height: 1.55 !important; }
+html.mobile .hero-quick .mini-btn { height: 30px !important; padding: 0 10px !important; font-size: 11.5px !important; }
+html.mobile .hero-tags .tag { height: 27px !important; padding: 0 9px !important; font-size: 11px !important; }
+html.mobile .feat { padding: 10px !important; }
+html.mobile .feat b { font-size: 12.5px !important; }
+html.mobile .feat span:last-child { font-size: 10.5px !important; }
+html.mobile .grid { gap: 7px 5px !important; }
+html.mobile .card-title { font-size: 11px !important; }
+html.mobile .settings-head { padding: 8px 12px !important; }
+html.mobile .settings-title { font-size: 22px !important; }
+html.mobile .settings-nav .set-tab { height: 30px !important; padding: 0 11px !important; font-size: 11.5px !important; }
+html.mobile .music-player { padding: 7px 9px !important; min-height: 48px !important; }
+html.mobile .mp-cover { width: 34px !important; height: 34px !important; }
+html.mobile .foot { font-size: 10px !important; }
+html.mobile #footBrand { font-size: 11px !important; }
+
+/* 横滑标签不带动整页：禁止页面横向滚动 + 滚动链隔离 */
+html.mobile, html.mobile body {
+  overflow-x: clip !important;
+  max-width: 100vw !important;
+  overscroll-behavior-x: none !important;
+}
+html.mobile .lx-side, html.mobile .mode-switch, html.mobile .settings-nav,
+html.mobile .platform-switch, html.mobile .rank-types, html.mobile #libraryTabs {
+  overscroll-behavior-x: contain !important;
+  touch-action: pan-x !important;
+}
+/* 横滑容器滚动时禁用胶囊过渡，杜绝胶囊追着列表漂移；点击切换仍保留 Q 弹 */
+html.mobile .glider-scrolling .ui-glider,
+html.mobile .glider-scrolling .music-mode-glider { transition: none !important; }
+/* 音乐子导航恢复横滑与图标，可访问「音乐源」等更多栏位 */
+html.mobile .lx-side {
+  display: flex !important; flex-direction: row !important;
+  width: 100% !important; overflow-x: auto !important; overflow-y: hidden !important;
+  gap: 6px !important; padding: 6px !important;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+html.mobile .lx-side::-webkit-scrollbar { display: none; }
+html.mobile .lx-side .lx-nav { flex: 0 0 auto !important; }
+html.mobile .lx-side .lx-nav svg { display: block !important; width: 15px !important; height: 15px !important; }
+/* 音乐源管理卡片防裁切、防文字竖排 */
+html.mobile .src-item { flex-wrap: wrap !important; width: 100% !important; box-sizing: border-box !important; }
+html.mobile .src-main { flex: 1 1 160px !important; min-width: 0 !important; }
+html.mobile .src-name, html.mobile .src-api, html.mobile .src-type {
+  white-space: normal !important; word-break: break-word !important;
+}
+html.mobile .src-type { display: inline-block !important; white-space: nowrap !important; flex-shrink: 0 !important; }
+html.mobile .src-ops { flex: 0 0 auto !important; margin-left: auto !important; }
+html.mobile .src-list, html.mobile #musicSrcList { width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; }
+/* 多端同步：邀请码与地址不撑破卡片 */
+html.mobile .sync-code { overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; max-width: 100% !important; font-size: 13px !important; }
+html.mobile .sync-ip { word-break: break-all !important; white-space: normal !important; }
+html.mobile .sync-code-row, html.mobile .sync-ip-row { flex-wrap: wrap !important; }
+/* 音乐源管理弹窗全屏铺满，杜绝 100vw + modal padding 导致的裁切与竖排 */
+html.mobile #musicSourceModal { padding: 0 !important; }
+html.mobile .ms-box {
+  width: 100% !important; height: 100% !important; max-height: 100% !important;
+  min-height: 0 !important; border-radius: 0 !important;
+  box-sizing: border-box !important; overflow-y: auto !important;
+}
+html.mobile .ms-box .settings-panel { overflow: visible !important; padding: 12px !important; }
+html.mobile .ms-box .src-list { width: 100% !important; max-width: 100% !important; }
+html.mobile .ms-box .src-item { width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; }
+/* 音乐源标题不逐字竖排：改块级换行，标签行内展示 */
+html.mobile .src-name { display: block !important; white-space: normal !important; word-break: break-word !important; line-height: 1.4 !important; }
+html.mobile .src-name .src-type { display: inline-block !important; margin: 2px 4px 0 0 !important; vertical-align: middle !important; }
+html.mobile .src-api { white-space: normal !important; word-break: break-word !important; }
+html.mobile .src-update .set-input { min-width: 0 !important; flex: 1 1 100% !important; }
+
+/* 自定义精致调色板（替代 Android 原生颜色弹窗） */
+.color-picker-box {
+  position: relative; z-index: 2; flex: 0 0 auto;
+  width: min(380px, calc(100vw - 24px)); padding: 18px;
+  background: var(--panel) !important; border-radius: 18px;
+  border: 1px solid var(--border-strong); box-shadow: var(--shadow);
+}
+.cp-preview {
+  height: 44px; border-radius: 12px; margin-bottom: 14px;
+  border: 1px solid var(--border-strong); background: var(--panel-3);
+  box-shadow: inset 0 1px 2px rgba(255,255,255,.15);
+}
+.cp-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; margin-bottom: 14px; }
+.cp-swatch {
+  width: 100%; aspect-ratio: 1; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,.2); cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0,0,0,.25);
+}
+.cp-swatch.on { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
+.cp-custom { display: flex; gap: 8px; align-items: center; }
+.cp-custom input {
+  flex: 1; min-width: 0; height: 34px; padding: 0 10px;
+  border-radius: 10px; border: 1px solid var(--border);
+  background: var(--panel-2); color: var(--text);
+  font-family: var(--font-mono); font-size: 13px;
+}
+
+/* 手机端搜索键：主题渐变 + 白字高光，精致立体 */
+html.mobile .search-submit {
+  position: relative; overflow: hidden;
+  background: linear-gradient(150deg, rgba(255,255,255,.42), rgba(255,255,255,.18) 55%, rgba(255,255,255,.32)) !important;
+  color: #fff !important;
+  font-weight: 800 !important;
+  letter-spacing: .06em !important;
+  border: 1px solid rgba(255,255,255,.58) !important;
+  box-shadow: inset 0 1px 1px rgba(255,255,255,.8), inset 0 -2px 4px rgba(255,255,255,.14), 0 4px 16px rgba(0,0,0,.3) !important;
+  height: 32px !important; padding: 0 16px !important;
+  text-shadow: 0 1px 3px rgba(0,0,0,.45) !important;
+}
+html.mobile .search-submit::after {
+  content: ''; position: absolute; top: 2px; left: 12%; width: 48%; height: 34%;
+  border-radius: 999px; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255,255,255,.65), rgba(255,255,255,0));
+}
+html.mobile .search-submit:active { transform: scale(.96) !important; }
+html.mobile[data-theme="eva"] .search-submit {
+  background: linear-gradient(150deg, rgba(182,255,77,.36), rgba(124,224,31,.16) 55%, rgba(182,255,77,.28)) !important;
+  color: #eaffd0 !important;
+  border-color: rgba(182,255,77,.6) !important;
+}
+
+/* 弹窗层级：遮罩在下、内容在上，杜绝头像/调色板弹窗被遮罩盖暗 */
+.modal-mask { z-index: 1 !important; }
+.modal .modal-box, .modal .avatar-picker-box, .modal .color-picker-box,
+.modal .settings-box, .modal .player-box, .modal .lyric-box, .modal .disc-box {
+  position: relative !important; z-index: 2 !important;
+}
+/* 头像/调色板弹窗平滑淡入，消除打开瞬间闪烁 */
+/* 一次绘制到位，不做透明度/位移动画，杜绝打开瞬间闪烁 */
+#mxAvatarPicker .modal-mask, #mxColorPicker .modal-mask {
+  transition: none !important; opacity: 1 !important;
+}
+#mxAvatarPicker .avatar-picker-box, #mxColorPicker .color-picker-box {
+  opacity: 1 !important; transform: none !important; transition: none !important;
+}
+
+/* 手机端液态玻璃胶囊：通透亮玻璃 + 细腻白边高光，杜绝黑块感 */
+html.mobile.liquid .has-glider .ui-glider-core {
+  background: linear-gradient(150deg, rgba(255,255,255,.42), rgba(255,255,255,.18) 55%, rgba(255,255,255,.32)) !important;
+  border: 1px solid rgba(255,255,255,.58) !important;
+  box-shadow: inset 0 1px 1px rgba(255,255,255,.8), inset 0 -2px 4px rgba(255,255,255,.14), 0 4px 16px rgba(0,0,0,.3) !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+html.mobile.liquid .has-glider .ui-glider-core::after { opacity: .8 !important; }
+html.mobile .has-glider :is(.mode-btn,.platform-btn,.set-tab,.dss-btn,.lx-nav).active {
+  text-shadow: 0 1px 3px rgba(0,0,0,.45) !important;
+}
+/* 全栏位统一滚动坐标系：胶囊与按钮同处一层，唯一公式 offsetLeft 适用所有栏位 */
+html.mobile .has-glider { contain: paint; }
+
+/* 手机端唱片旋转：perf-lite 保留核心旋转动画（单 transform，开销极低），暂停态正确停转 */
+html.mobile.perf-lite .disc-vinyl,
+html.mobile.perf-lite .disc-round {
+  animation: discSpin 20s linear infinite !important;
+}
+html.mobile.perf-lite .disc-visual.paused .disc-vinyl,
+html.mobile.perf-lite .disc-visual.paused .disc-round,
+html.mobile.perf-lite .disc-visual.switching .disc-vinyl,
+html.mobile.perf-lite .disc-visual.switching .disc-round {
+  animation-play-state: paused !important;
+}
+html.mobile.perf-lite .disc-visual.mode-vinyl-spin:not(.paused) .disc-round {
+  animation: discSpin 18s linear infinite !important;
+}
+html.mobile.perf-lite .disc-arm {
+  transition: transform .35s cubic-bezier(.4,0,.2,1) !important;
+}
+/* 手机端唱片页：实底防背景文字透出 + 唱片/液态球放大到舒适尺寸 */
+html.mobile .disc-box {
+  background: linear-gradient(160deg, #171a26, #0c0e16) !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+html.mobile .disc-visual { --disc-size: min(320px, 78vw, 62vh) !important; }
+html.mobile .disc-vinyl,
+html.mobile .disc-platter,
+html.mobile .disc-round,
+html.mobile .disc-visual.mode-round .disc-round {
+  width: var(--disc-size) !important; height: var(--disc-size) !important;
+  max-width: none !important; max-height: none !important;
+  aspect-ratio: 1 !important; flex: 0 0 auto !important;
+}
+html.mobile .disc-square { width: min(320px, 78vw) !important; }
+
+/* 手机端播放栏：高密度磨砂毛玻璃（不透字、非稀薄半透），歌名/副标题清晰分行不重叠 */
+html.mobile .music-player {
+  background: linear-gradient(145deg, rgba(255,255,255,.2), rgba(255,255,255,.07) 48%, rgba(255,255,255,.13)) !important;
+  border: 1.5px solid rgba(255,255,255,.5) !important;
+  box-shadow: inset 0 1.5px 1px rgba(255,255,255,.6), inset 0 -1px 1px rgba(255,255,255,.14), 0 14px 40px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.08) !important;
+  backdrop-filter: blur(28px) saturate(220%) brightness(1.08) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(220%) brightness(1.08) !important;
+}
+html.mobile[data-theme="light"] .music-player {
+  background: linear-gradient(145deg, rgba(255,255,255,.64), rgba(236,240,252,.56)) !important;
+  border-color: rgba(255,255,255,.95) !important;
+}
+html.mobile[data-theme="light"] .music-player .mp-name { color: #111827 !important; text-shadow: none !important; }
+html.mobile[data-theme="light"] .music-player .mp-sub { color: rgba(30,41,59,.76) !important; text-shadow: none !important; }
+html.mobile[data-theme="light"] .music-player .mp-time { background: rgba(15,23,42,.08) !important; color: #1e293b !important; }
+html.mobile[data-theme="eva"] .music-player {
+  background: linear-gradient(180deg, rgba(70,34,120,.45), rgba(14,8,28,.52)) !important;
+  border-color: rgba(156,255,46,.62) !important;
+  backdrop-filter: blur(24px) saturate(210%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(210%) !important;
+}
+html.mobile .music-player .mp-info {
+  display: flex !important; flex-direction: column !important;
+  gap: 3px !important; position: relative !important;
+  grid-column: 2 !important; grid-row: 1 !important;
+}
+html.mobile .music-player .mp-name,
+html.mobile .music-player .mp-sub {
+  display: block !important; position: static !important;
+  margin: 0 !important; line-height: 1.35 !important;
+  white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;
+  -webkit-line-clamp: unset !important;
+}
+html.mobile .music-player .mp-name { font-size: 13px !important; font-weight: 700 !important; color: #fff !important; text-shadow: 0 1px 4px rgba(0,0,0,.9), 0 0 10px rgba(0,0,0,.55) !important; }
+html.mobile .music-player .mp-sub { font-size: 11px !important; color: rgba(255,255,255,.88) !important; text-shadow: 0 1px 4px rgba(0,0,0,.9) !important; }
+
+
+
+/* 手机端显示音频显示开关 + 底部律动频谱（默认开，与桌面一致） */
+html.mobile #discVisualBtn { display: inline-flex !important; }
+
+/* 手机端恢复音频律动自定义调色（色板 + 自定义取色），并杜绝伪斜体 */
+html.mobile .disc-palette { display: flex !important; align-items: center; gap: 6px !important; }
+html.mobile .disc-color { display: block !important; width: 26px !important; height: 24px !important; padding: 0 !important; }
+html.mobile .disc-tool, html.mobile #discVisualBtn {
+  font-style: normal !important; font-synthesis: none !important;
+  transform: none !important; text-rendering: geometricPrecision !important;
+  -webkit-font-smoothing: antialiased !important;
+}
+html.mobile #discVisualBtn { padding: 0 12px !important; }
+
+/* ===== 定稿：全端迷你播放条改透明款（不蒙白不蒙黑，透出底下按钮/背景色调，仅留玻璃亮边） ===== */
+.music-player,
+html.liquid .music-player,
+html[data-theme="eva"].liquid .music-player,
+html.mobile .music-player,
+html.mobile[data-theme="light"] .music-player,
+html.mobile[data-theme="eva"] .music-player {
+  background: rgba(255,255,255,.04) !important;
+  border: 1px solid rgba(255,255,255,.26) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.36), inset 0 -1px 0 rgba(255,255,255,.06), 0 10px 30px rgba(0,0,0,.2) !important;
+  backdrop-filter: blur(6px) saturate(115%) !important;
+  -webkit-backdrop-filter: blur(6px) saturate(115%) !important;
+}
+.music-player::before { opacity: .1 !important; }
+.music-player::after { opacity: .08 !important; }
+.music-player .mp-name,
+.music-player .mp-sub,
+html.mobile .music-player .mp-name,
+html.mobile .music-player .mp-sub { color: #fff !important; text-shadow: 0 1px 4px rgba(0,0,0,.95), 0 0 10px rgba(0,0,0,.7) !important; }
+.music-player .mp-sub { color: rgba(255,255,255,.86) !important; }
+.music-player .mp-time,
+html.mobile .music-player .mp-time { background: rgba(0,0,0,.24) !important; color: #fff !important; text-shadow: 0 1px 3px rgba(0,0,0,.9) !important; }
+.music-player .mp-seek { filter: drop-shadow(0 1px 3px rgba(0,0,0,.8)) !important; background: rgba(0,0,0,.28) !important; }
+/* 播放/暂停键：透明液态玻璃，透出底色调，白图标带阴影保证可读 */
+.mp-play,
+html[data-theme="light"] .mp-play {
+  color: #fff !important;
+  border-color: rgba(255,255,255,.45) !important;
+  background: rgba(255,255,255,.08) !important;
+  backdrop-filter: blur(8px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(8px) saturate(150%) !important;
+  box-shadow: inset 0 1.5px 2px rgba(255,255,255,.5), inset 0 -1px 2px rgba(0,0,0,.18), 0 2px 8px rgba(0,0,0,.22) !important;
+}
+.mp-play svg { filter: drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
+.mp-play:hover { background: rgba(255,255,255,.18) !important; }

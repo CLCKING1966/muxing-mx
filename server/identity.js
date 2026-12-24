@@ -23,7 +23,8 @@ function write(d) {
 function read() {
   try {
     const d = JSON.parse(fs.readFileSync(FILE, 'utf8'));
-    if (d && d.deviceId && d.code) return d;
+    // 修复旧版 crypto.randomBytes 无数字索引产生的 MX-undefined 坏身份
+    if (d && d.deviceId && d.code && !/undefined|NaN/.test(d.code)) return d;
   } catch {}
   const d = { deviceId: crypto.randomUUID(), deviceName: defaultName(), code: genCode(), createdAt: new Date().toISOString() };
   write(d);

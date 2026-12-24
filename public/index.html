@@ -2,13 +2,13 @@
 <html lang="zh-CN" data-theme="dark">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=420,initial-scale=0.8571,minimum-scale=0.8571,maximum-scale=0.8571,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0b0d12">
 <title>幕星 MX</title>
-<link rel="icon" type="image/png" href="/icon-256.png?v=0.7.1r3">
-<link rel="apple-touch-icon" href="/icon-256.png?v=0.7.1r3">
-<link rel="stylesheet" href="/styles.css?v=0.7.1r3">
-<link rel="stylesheet" href="/liquid-orb.css?v=0.7.1r3">
+<link rel="icon" type="image/png" href="/icon-256.png?v=0.7.2r2">
+<link rel="apple-touch-icon" href="/icon-256.png?v=0.7.2r2">
+<link rel="stylesheet" href="/styles.css?v=0.7.2r2">
+<link rel="stylesheet" href="/liquid-orb.css?v=0.7.2r2">
 </head>
 <body>
 
@@ -482,7 +482,7 @@
             <div class="disc-grooves"></div>
             <div class="disc-label"><img id="discCoverImg" src="" alt="" onerror="this.style.display='none'"></div>
           </div>
-          <img class="disc-arm" id="discArm" src="/theme/disc-arm.svg?v=0.7.1r3" alt="">
+          <img class="disc-arm" id="discArm" src="/theme/disc-arm.svg?v=0.7.2r2" alt="">
           <button type="button" class="disc-view-toggle" id="discViewToggle" title="切换唱片 / 歌词" aria-label="切换唱片或歌词"><span class="dvt-ico">♪</span></button>
         </div>
         <div class="disc-track-meta">
@@ -849,13 +849,14 @@
           <div class="set-group-title">软件图标风格</div>
           <div class="icon-style-cards">
             <button type="button" class="icon-style-card active" data-iconstyle="default"><img src="/icon-256.png" alt=""><b>标准版</b><small>渐变底 · 白字</small></button>
-            <button type="button" class="icon-style-card" data-iconstyle="frost"><img src="/icon-frost.png?v=0.7.1r3" alt=""><b>毛玻璃</b><small>渐变底 · 磨砂字</small></button>
-            <button type="button" class="icon-style-card" data-iconstyle="liquid"><img src="/icon-liquid.png?v=0.7.1r3" alt=""><b>液态玻璃</b><small>渐变底 · 折射字</small></button>
-            <button type="button" class="icon-style-card" data-iconstyle="black"><img src="/icon-black.png?v=0.7.1r3" alt=""><b>纯黑标准</b><small>纯黑底 · 白字</small></button>
-            <button type="button" class="icon-style-card" data-iconstyle="black-frost"><img src="/icon-black-frost.png?v=0.7.1r3" alt=""><b>纯黑毛玻璃</b><small>纯黑底 · 磨砂字</small></button>
-            <button type="button" class="icon-style-card" data-iconstyle="black-liquid"><img src="/icon-black-liquid.png?v=0.7.1r3" alt=""><b>纯黑液态玻璃</b><small>纯黑底 · 折射字</small></button>
+            <button type="button" class="icon-style-card" data-iconstyle="frost"><img src="/icon-frost.png?v=0.7.2r2" alt=""><b>毛玻璃</b><small>渐变底 · 磨砂字</small></button>
+            <button type="button" class="icon-style-card" data-iconstyle="liquid"><img src="/icon-liquid.png?v=0.7.2r2" alt=""><b>液态玻璃</b><small>渐变底 · 折射字</small></button>
+            <button type="button" class="icon-style-card" data-iconstyle="black"><img src="/icon-black.png?v=0.7.2r2" alt=""><b>纯黑标准</b><small>纯黑底 · 白字</small></button>
+            <button type="button" class="icon-style-card" data-iconstyle="black-frost"><img src="/icon-black-frost.png?v=0.7.2r2" alt=""><b>纯黑毛玻璃</b><small>纯黑底 · 磨砂字</small></button>
+            <button type="button" class="icon-style-card" data-iconstyle="black-liquid"><img src="/icon-black-liquid.png?v=0.7.2r2" alt=""><b>纯黑液态玻璃</b><small>纯黑底 · 折射字</small></button>
           </div>
           <div class="set-group-title">界面</div>
+          <label class="set-row"><span><b>启动时进入</b><small>每次打开软件默认进入的栏位，选「音乐」即开软件直接进音乐页；下次启动生效，不打断当前播放</small></span><select class="music-quality-sel" id="setStartupMode"><option value="video">影视</option><option value="music">音乐</option><option value="discover">发现</option><option value="rank">榜单</option><option value="live">直播</option><option value="fav">收藏</option><option value="history">历史</option><option value="library">下载库</option></select></label>
           <label class="set-row win-only"><span><b>窗口按钮样式</b><small>右上角关闭 / 最小化 / 最大化：Mac 红绿灯、Windows 原生按钮，或两者都显示。随时可切换</small></span><select class="music-quality-sel" id="setWindowButtons"><option value="win">Windows 原生</option><option value="mac">Mac 红绿灯</option><option value="both">两者都要</option></select></label>
           <label class="set-row"><span><b>快捷键</b><small>空格播放/暂停 · ←/→ 切歌 · ↑/↓ 音量 · F1 聚焦搜索（输入框内不触发）</small></span><input type="checkbox" class="switch" id="setHotkeys"></label>
           <label class="set-row"><span><b>切歌淡入淡出</b><small>切歌时音量平滑过渡，避免突兀（0~2000 毫秒）</small></span><input type="range" class="set-range" id="setFadeMs" min="0" max="2000" step="100" value="0"></label>
@@ -1065,7 +1066,7 @@
         <div class="settings-panel" data-panel="update">
           <div class="mk-head"><div><div class="mk-title">检测更新</div><div class="mk-sub">从 GitHub 检查是否有新版本（Release），一键查看更新说明与下载地址</div></div></div>
           <div class="upd-card">
-            <div class="upd-row"><span>当前版本</span><b id="updLocal">v0.7.1</b></div>
+            <div class="upd-row"><span>当前版本</span><b id="updLocal">v0.7.2</b></div>
             <div class="upd-row"><span>最新版本</span><b id="updLatest">—（点下方按钮检测）</b></div>
             <div class="upd-row"><span>项目地址</span><a href="https://github.com/CLCKING1966/muxing-mx" target="_blank" rel="noopener" class="about-feedback">github.com/CLCKING1966/muxing-mx ↗</a></div>
             <div class="upd-row"><span>网络状态</span><span id="updStatus" style="color:var(--muted)">未检测</span></div>
@@ -1092,21 +1093,21 @@
           <div class="about-top">
             <span class="about-logo"><img id="aboutLogo" src="/icon-256.png" alt=""></span>
             <div><b>幕星 MX</b><small>把片源，收进一个港湾</small></div>
-            <span class="about-ver" id="aboutVer">v0.7.1</span>
+            <span class="about-ver" id="aboutVer">v0.7.2</span>
           </div>
-          <div class="about-kv"><span>软件版本</span><b id="aboutVerKv">v0.7.1</b></div>
+          <div class="about-kv"><span>软件版本</span><b id="aboutVerKv">v0.7.2</b></div>
           <div class="about-kv"><span>上次更新</span><b id="aboutUpdated">2026-12-18</b></div>
           <div class="about-kv"><span>音乐数据</span><b>来自 星海音乐 · LX Music</b></div>
           <div class="about-kv"><span>项目地址</span><b><a href="https://github.com/CLCKING1966/muxing-mx" target="_blank" rel="noopener" class="about-feedback">GitHub · CLCKING1966/muxing-mx ↗</a></b></div>
           <div class="about-author">
-            <img class="about-avatar" src="/author-avatar.jpg?v=0.7.1r3" alt="作者头像">
+            <img class="about-avatar" src="/author-avatar.jpg?v=0.7.2r2" alt="作者头像">
             <div class="about-author-info">
               <span class="about-author-name"><a href="https://space.bilibili.com/3493080021863131" target="_blank" rel="noopener">@我真卜是萝莉控</a></span>
               <span class="about-author-sub"><a href="https://message.bilibili.com/#/whisper/mid3493080021863131" target="_blank" rel="noopener" class="about-feedback">问题反馈 · B站私信 ↗</a></span>
             </div>
           </div>
           <div class="about-qq" id="aboutQQCard" title="点击复制群号">
-            <span class="about-qq-ico about-qq-ico-square"><img src="/icon-black-liquid.png?v=0.7.1r3" alt="幕星-MX 群头像"></span>
+            <span class="about-qq-ico about-qq-ico-square"><img src="/icon-black-liquid.png?v=0.7.2r2" alt="幕星-MX 群头像"></span>
             <div class="about-qq-info">
               <b>幕星-MX · 官方QQ群</b>
               <span class="about-qq-num">群号：<code>1141113811</code></span>
@@ -1202,7 +1203,7 @@
   <div class="mx-upd-box">
     <button type="button" class="mx-upd-x" id="updNoticeX" title="关闭">×</button>
     <div class="mx-upd-badge">发现新版本</div>
-    <h3 id="updNoticeTitle">幕星 MX 新版本</h3>
+    <h3 id="updNoticeTitle">幕星 MX v0.7.2</h3>
     <div class="mx-upd-meta" id="updNoticeMeta"></div>
     <div class="mx-upd-notes" id="updNoticeNotes"></div>
     <label class="mx-upd-skip"><input type="checkbox" id="updNoticeSkip"> 不再提示此版本</label>
@@ -1228,7 +1229,7 @@
 <div class="mx-agree-modal" id="agreementModal" hidden>
   <div class="mx-agree-box">
     <div class="mx-agree-head">
-      <div><h2>幕星 MX 软件免责声明与使用协议</h2><small>v1.0 · 生效日期 2026-12-22 · 首次启动请完整阅读并确认</small></div>
+      <div><h2>幕星 MX 软件免责声明与使用协议</h2><small>v1.0 · 生效日期 2026-12-22 · 每次启动请完整阅读并确认</small></div>
       <a href="/disclaimer.html" target="_blank" rel="noopener" class="mx-agree-link">新窗口查看完整版 ↗</a>
     </div>
     <div class="mx-agree-body"><iframe src="/disclaimer-view.html" title="免责声明全文"></iframe></div>
@@ -1252,7 +1253,8 @@
 </div>
 
 <script src="/vendor/hls.min.js"></script>
-<script src="/webgl-ambient.js?v=0.7.1r3"></script>
-<script src="/app.js?v=0.7.1r3"></script>
+<script src="/webgl-ambient.js?v=0.7.2r2"></script>
+<script src="/mx-music-sources.js"></script>
+<script src="/app.js?v=0.7.2r2"></script>
 </body>
 </html>

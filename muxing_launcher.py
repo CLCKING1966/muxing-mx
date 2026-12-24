@@ -77,7 +77,16 @@ def launch_browser():
             os.path.join(p, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
             os.path.join(p, 'Google', 'Chrome', 'Application', 'chrome.exe'),
         ]
-    args = ['--app=' + URL, '--enable-gpu-rasterization', '--enable-zero-copy', '--ignore-gpu-blocklist']
+    # 低配机（≤4线程 / VH_PERF=lite）不强制忽略 GPU 黑名单：HD630 被拦本就是保护，硬解禁会把核显推满
+    low = os.environ.get('VH_PERF', '').lower() == 'lite'
+    try:
+        import multiprocessing
+        low = low or multiprocessing.cpu_count() <= 4
+    except Exception:
+        pass
+    args = ['--app=' + URL, '--enable-gpu-rasterization', '--enable-zero-copy']
+    if not low:
+        args.append('--ignore-gpu-blocklist')
     for exe in candidates:
         if os.path.isfile(exe):
             try:

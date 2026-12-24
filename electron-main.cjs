@@ -12,9 +12,16 @@ app.commandLine.appendSwitch('disable-sync');
 app.commandLine.appendSwitch('metrics-recording-only');
 app.commandLine.appendSwitch('no-first-run');
 app.commandLine.appendSwitch('disable-features', 'TranslateUI,MediaRouter,OptimizationHints,InterestFeedContentSuggestions');
-// 自适应高刷：解除 Chromium 默认 60FPS 锁，跟随显示器刷新率（120/144/165Hz）
-app.commandLine.appendSwitch('disable-frame-rate-limit');
-app.commandLine.appendSwitch('disable-gpu-vsync');
+// 自适应高刷：仅高配机解除 Chromium 默认 60FPS 锁，跟随显示器刷新率（120/144/165Hz）；
+// 低配机（≤4线程 / ≤8GB / VH_PERF=lite）保持垂直同步，避免 HD630 等核显被全速特效吃到 100%
+const os = require('os');
+const lowHost = String(process.env.VH_PERF || '').toLowerCase() === 'lite'
+  || (typeof os.availableParallelism === 'function' ? os.availableParallelism() : os.cpus().length) <= 4
+  || (os.totalmem() || 0) < 8 * 1024 * 1024 * 1024;
+if (!lowHost) {
+  app.commandLine.appendSwitch('disable-frame-rate-limit');
+  app.commandLine.appendSwitch('disable-gpu-vsync');
+}
 const path = require('path');
 const fs = require('fs');
 const http = require('http');

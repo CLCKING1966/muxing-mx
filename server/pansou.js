@@ -84,7 +84,7 @@ const FALLBACKS = [
 
 async function fetchOne(url, timeoutMs, isLocal) {
   const opts = { signal: AbortSignal.timeout(timeoutMs), headers: { 'User-Agent': 'Mozilla/5.0' } };
-  if (isLocal) { try { const { Agent } = require('undici'); opts.dispatcher = new Agent(); } catch {} }
+  if (isLocal) { try { const u = require('./undici-safe')(); if (u) opts.dispatcher = new u.Agent(); } catch {} }
   const r = await fetch(url, opts);
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const txt = await r.text();

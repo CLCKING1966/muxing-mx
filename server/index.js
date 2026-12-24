@@ -1,4 +1,5 @@
 'use strict';
+require('./undici-safe'); // 最早装载：补齐 Node 22.12 缺失的 zlib.createZstdDecompress，避免 jsdom/undici 连锁崩溃
 require('./setup-proxy')();
 const path = require('path');
 const fs = require('fs');

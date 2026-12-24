@@ -14,7 +14,7 @@ const store = require('./store');
 const http = require('http');
 // 星海官方 API 必须直连（走全局代理会超时），沙箱 request 对 star sea 域名用独立 dispatcher
 let DIRECT_AGENT = null;
-try { const { Agent } = require('undici'); DIRECT_AGENT = new Agent(); } catch {}
+try { const u = require('./undici-safe')(); if (u) DIRECT_AGENT = new u.Agent(); } catch {}
 function directFetchOpts() { return DIRECT_AGENT ? { dispatcher: DIRECT_AGENT } : {}; }
 function localJson(url, timeoutMs = 12000) {
   return new Promise((resolve, reject) => {
@@ -264,9 +264,7 @@ const repo = {
     this.initialized = true;
     this.meta = this.loadMeta();
     this.reload();
-    this.autoTimer = setInterval(() => { this.checkUpdates(false).catch(() => {}); }, 3 * 60 * 60 * 1000);
-    setTimeout(() => { this.checkUpdates(false).catch(() => {}); }, 8000);
-    if (this.autoTimer.unref) this.autoTimer.unref();
+    // 全内置零下载：不再定时联网拉取音乐源脚本更新
   },
 
   metaPath() { return path.join(MUSIC_DIR, '.updates.json'); },
@@ -287,12 +285,7 @@ const repo = {
       meta[key] = { updateUrl: script.updateUrl, log: script.updateLog || '', savedAt: Date.now() };
       this.saveMeta();
     }
-    // 脚本运行中上报了更新地址：限频自动拉取（10 分钟内最多一次）
-    const last = repo._alertUpdateAt || 0;
-    if (Date.now() - last > 10 * 60 * 1000) {
-      repo._alertUpdateAt = Date.now();
-      setTimeout(() => { this.checkUpdates(false).catch(() => {}); }, 1500);
-    }
+    // 仅保存更新地址备查，不自动联网下载：保证装好即用、无额外工序
   },
 
   setUpdateUrl(file, url) {

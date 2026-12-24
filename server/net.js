@@ -37,7 +37,9 @@ async function applyNetwork() {
   try {
     if (/^socks/i.test(proxyUrl)) {
       const { SocksClient } = require('socks');
-      const { Agent, setGlobalDispatcher } = require('undici');
+      const undici = require('./undici-safe')();
+      if (!undici) throw new Error('当前 Node 版本不兼容 undici 8.x，代理未启用');
+      const { Agent, setGlobalDispatcher } = undici;
       const u = new URL(proxyUrl);
       const type = /^socks4/i.test(proxyUrl) ? 4 : 5;
       const connect = (opts, cb) => {
@@ -57,8 +59,9 @@ async function applyNetwork() {
       };
       setGlobalDispatcher(new Agent({ connect }));
     } else {
-      const { ProxyAgent, setGlobalDispatcher } = require('undici');
-      setGlobalDispatcher(new ProxyAgent(proxyUrl));
+      const undici = require('./undici-safe')();
+      if (!undici) throw new Error('当前 Node 版本不兼容 undici 8.x，代理未启用');
+      undici.setGlobalDispatcher(new undici.ProxyAgent(proxyUrl));
     }
     appliedProxy = proxyUrl;
     logger.info('net', '已应用外部网络代理：' + proxyUrl.replace(/\/\/[^@]+@/, '//***@'));

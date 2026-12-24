@@ -1,6 +1,4 @@
 'use strict';
-const fs = require('fs');
-const path = require('path');
 const store = require('./store');
 const perf = require('./perf');
 
@@ -39,8 +37,10 @@ async function fetchWithTimeout(url, opts = {}, ms = 8000) {
   }
 }
 
-async function fetchJSON(url, source, ms) {
-  const res = await fetch(url, { headers: headersFor(source), redirect: 'follow', signal: AbortSignal.timeout(Number(ms) || 8000) });
+async function fetchJSON(url, source, ms, signal) {
+  const t = AbortSignal.timeout(Number(ms) || 8000);
+  const sig = signal ? AbortSignal.any([t, signal]) : t;
+  const res = await fetch(url, { headers: headersFor(source), redirect: 'follow', signal: sig });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const text = await res.text();
   try {
@@ -118,10 +118,19 @@ function parsePlayGroups(item) {
       episodes
     });
   });
+  // 清晰度高的线路排前面：默认播放/下载优先蓝光·4K·1080P，避免落进 720P 线路
+  const rankOf = (s) => {
+    if (/4k|2160|蓝光|blu[-\s]?ray|\bBD\b/i.test(s)) return 50;
+    if (/1080|超清|FHD|full[\s-]?hd/i.test(s)) return 40;
+    if (/720|高清|\bHD\b/i.test(s)) return 30;
+    if (/480|标清|\bSD\b/i.test(s)) return 10;
+    return 20;
+  };
+  groups.sort((a, b) => rankOf(b.from) - rankOf(a.from));
   return groups;
 }
 
-async function searchSource(source, wd, page = 1) {
+async function searchSource(source, wd, page = 1, signal) {
   if (source.type === 'dongpian') {
     const dp = require('./dongpian');
     // 懂片帝的关键词入口是 AI 找片（browse 的 q 只做分类过滤，结果不相关）
@@ -170,7 +179,7 @@ async function searchSource(source, wd, page = 1) {
   } else {
     throw new Error('不支持的源类型: ' + source.type);
   }
-  const data = await fetchJSON(url, source);
+  const data = await fetchJSON(url, source, undefined, signal);
   const list = pickList(data).map(it => normalizeItem(it, source)).filter(it => it.name);
   return list;
 }
@@ -340,39 +349,18 @@ async function resolveStream(url, headers = {}, depth = 0) {
   return null;
 }
 
-/* ---------------- 源健康度（慢源自动降权） ---------------- */
-const HEALTH_FILE = path.join(store.DATA_DIR, 'source-health.json');
+/* ---------------- 搜索超时控制 ---------------- */
+// 已彻底移除「源健康静默」条例：每个源每轮都实时请求，避免环境故障误判为「已跳过」并连坐锁死。
 const HARD_TIMEOUT_MS = perf.searchTimeoutMs;
-let sourceHealth = {};
-let healthSaveTimer = null;
-try { sourceHealth = JSON.parse(fs.readFileSync(HEALTH_FILE, 'utf8')) || {}; } catch { sourceHealth = {}; }
-function saveHealth() {
-  if (healthSaveTimer) return;
-  healthSaveTimer = setTimeout(() => {
-    healthSaveTimer = null;
-    try { fs.writeFileSync(HEALTH_FILE, JSON.stringify(sourceHealth), 'utf8'); } catch {}
-  }, 800);
-}
-function isUnhealthy(id) {
-  const h = sourceHealth[id];
-  if (!h) return false;
-  if (h.until && h.until > Date.now()) return true;
-  return false;
-}
-function recordHealth(id, ok, ms, weight = 1) {
-  const h = sourceHealth[id] || (sourceHealth[id] = { avgMs: 0, fails: 0, until: 0 });
-  if (ok) {
-    h.avgMs = h.avgMs ? Math.round(h.avgMs * 0.6 + ms * 0.4) : ms;
-    h.fails = 0; h.until = 0;
-  } else {
-    h.fails = (h.fails || 0) + weight;
-    if (h.fails >= 3) h.until = Date.now() + 30 * 60 * 1000; // 连续失败 3 次：静默 30 分钟
-  }
-  saveHealth();
-}
-function withTimeout(p, ms) {
+function withTimeout(p, ms, onTimeout) {
   let timer;
-  const timeout = new Promise((_, rej) => { timer = setTimeout(() => { const err = new Error('超时'); err.timeout = true; rej(err); }, ms); });
+  const timeout = new Promise((_, rej) => {
+    timer = setTimeout(() => {
+      const err = new Error('超时'); err.timeout = true;
+      try { onTimeout && onTimeout(); } catch {}
+      rej(err);
+    }, ms);
+  });
   return Promise.race([p, timeout]).finally(() => clearTimeout(timer));
 }
 
@@ -447,40 +435,34 @@ async function aggregateSearch(wd, sourceIds) {
     : all.filter(s => s.type !== 'dongpian');   // 全源搜索跳过 AI 找片源（慢且已有独立入口），避免拖慢全局
 
   const stats = [];
+  // PanSou 与主搜索并行发起：此前串行等待最多再拖 6.5 秒，是「搜索要点两次」的主要卡点之一
+  const panTask = (async () => {
+    try {
+      const pansou = require('./pansou');
+      if (pansou.enabled() && pansou.apiBase()) return await pansou.search(wd, 2800);
+    } catch {}
+    return [];
+  })();
   const results = await Promise.all(targets.map(async (s) => {
     const t0 = Date.now();
-    const explicit = !!(sourceIds && sourceIds.length);
-    if (!explicit && isUnhealthy(s.id)) {
-      stats.push({ sourceId: s.id, name: s.name, count: 0, ms: 0, error: null, skipped: true });
-      return [];
-    }
+    const ctrl = new AbortController();
     try {
-      // 主源/AI找片源给足时间（AI 搜索本就慢，短超时会全军覆没）；备用源短超时快速淘汰
-      const needLong = s.primary || s.type === 'dongpian';
-      const budget = needLong ? Math.max(HARD_TIMEOUT_MS, 9000) : HARD_TIMEOUT_MS;
-      const items = await withTimeout(searchSource(s, wd, 1), budget);
+      // 主源略宽预算；其余源严格按硬超时，超时立即 abort 断开底层请求，避免悬挂连接占池
+      const budget = s.primary ? Math.max(HARD_TIMEOUT_MS, 4200) : HARD_TIMEOUT_MS;
+      const items = await withTimeout(searchSource(s, wd, 1, ctrl.signal), budget, () => ctrl.abort());
       const ms = Date.now() - t0;
-      recordHealth(s.id, true, ms);
       stats.push({ sourceId: s.id, name: s.name, count: items.length, ms, error: null });
       return items;
     } catch (e) {
       const ms = Date.now() - t0;
       const timedOut = !!(e && e.timeout) || e.name === 'AbortError' || e.name === 'TimeoutError';
       const msg = timedOut ? '超时' : (e.message || '失败');
-      recordHealth(s.id, false, ms, timedOut ? 2 : 1);
       stats.push({ sourceId: s.id, name: s.name, count: 0, ms, error: msg });
       return [];
     }
   }));
-
-  // 并入 PanSou 网盘搜索（插件开关 + 自建地址，未配置则跳过，不拖慢主搜索）
-  try {
-    const pansou = require('./pansou');
-    if (pansou.enabled() && pansou.apiBase()) {
-      const panHits = await pansou.search(wd, 6500);
-      if (panHits.length) results.push(panHits);
-    }
-  } catch {}
+  const panHits = await panTask;
+  if (panHits.length) results.push(panHits);
 
   // 并入加源时发现库：新源里软件原本没有的片，也能被搜到
   let discoveredHits = [];
@@ -554,8 +536,12 @@ async function aggregateSearch(wd, sourceIds) {
   const items = precise ? mergedAll.filter(o => !isJunk(o)) : mergedAll;
   const shorts = precise ? mergedAll.filter(isJunk).slice(0, 30) : [];
   const out = { items, shorts, stats };
-  searchCache.set(cacheKey, { t: Date.now(), v: out });
-  if (searchCache.size > 60) searchCache.delete(searchCache.keys().next().value);
+  // 仅缓存有效结果：网络异常时的空/少结果不写缓存，避免「再点一次」靠碰运气
+  const okSources = stats.filter(s => !s.error && s.count > 0).length;
+  if (okSources >= 2) {
+    searchCache.set(cacheKey, { t: Date.now(), v: out });
+    if (searchCache.size > 60) searchCache.delete(searchCache.keys().next().value);
+  }
   return out;
 }
 

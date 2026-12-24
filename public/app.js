@@ -6,10 +6,36 @@
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
   const enc = encodeURIComponent;
 
-  const DEFAULT_PREFS = { compact: false, noAnim: false, liquidGlass: true, ambientOn: true, pageAmbientOn: true, discBubbleOn: true, discToolsOn: true, iconStyle: 'default', filterColor: '#2f8cff', themeAccent: '', themeAccent2: '', themeText: '', lyricColor: '', lyricSize: 18, closeAction: 'tray', perf: 'auto', autoUpdate: true, hwAccel: true, autoplay: true, resume: true, rememberVol: true, autoSwitchSource: true, autoSwitchScope: 'all', windowButtons: 'win', macWindowDots: false, visualBarWidth: 16, visualOpacity: 30, visualMotion: 'spectrum', skipIntroOn: false, skipIntroSec: 90, hotkeysOn: true, fadeMs: 0, eqOn: false, eqGains: [0,0,0,0,0,0,0,0,0,0], danmakuOn: true, danmakuApi: '', danmakuOpacity: 90, danmakuSize: 25, danmakuSpeed: 100, danmakuArea: 100, danmakuStroke: 'stroke', danmakuAntiBlock: true, danmakuFilter: 'all', danmakuBlock: '', customTheme: { accent: '#7c5cff', accent2: '#22d3ee', base: 'dark', bgImg: '', heroImg: '', bgSize: 100, heroSize: 100, bgPos: 'center', heroPos: 'center' } };
+  // ===== 手机端原生适配：等比例缩放基准 420dp + 安全区 + 省电轻量模式 =====
+  const IS_MOBILE = /MXShell|Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || window.innerWidth <= 820;
+  const MOBILE_BASE_W = 420;
+  let __mxVpDone = false;
+  const applyMobileScale = () => {
+    if (!IS_MOBILE) return;
+    const root = document.documentElement;
+    root.classList.add('mobile');
+    // 纯 CSS 紧凑化适配，不使用 zoom/viewport 缩放，避免不同 WebView display 下裁切
+    root.style.setProperty('--ui-scale', '1');
+    root.style.setProperty('--ui-inv', '1');
+    // 刘海屏/挖孔/手势条安全区：原生注入 __mxSafeArea 时优先使用，否则用 env()
+    const sa = window.__mxSafeArea || {};
+    root.style.setProperty('--sat', (sa.top || 0) + 'px');
+    root.style.setProperty('--sab', (sa.bottom || 0) + 'px');
+    root.style.setProperty('--sal', (sa.left || 0) + 'px');
+    root.style.setProperty('--sar', (sa.right || 0) + 'px');
+  };
+  applyMobileScale();
+  window.addEventListener('resize', applyMobileScale);
+  document.addEventListener('mxsafearea', applyMobileScale);
+
+  const STARTUP_MODES = ['video', 'music', 'discover', 'rank', 'live', 'fav', 'history', 'library'];
+  const STARTUP_MODE_NAMES = { video: '影视', music: '音乐', discover: '发现', rank: '榜单', live: '直播', fav: '收藏', history: '历史', library: '下载库' };
+  const DEFAULT_PREFS = { startupMode: 'video', compact: false, noAnim: false, liquidGlass: true, ambientOn: true, pageAmbientOn: true, discBubbleOn: true, discToolsOn: true, iconStyle: 'default', filterColor: '#2f8cff', themeAccent: '', themeAccent2: '', themeText: '', lyricColor: '', lyricSize: 18, closeAction: 'tray', perf: 'auto', autoUpdate: true, hwAccel: true, autoplay: true, resume: true, rememberVol: true, autoSwitchSource: true, autoSwitchScope: 'all', windowButtons: 'win', macWindowDots: false, visualBarWidth: 16, visualOpacity: 30, visualMotion: 'spectrum', skipIntroOn: false, skipIntroSec: 90, hotkeysOn: true, fadeMs: 0, eqOn: false, eqGains: [0,0,0,0,0,0,0,0,0,0], danmakuOn: true, danmakuApi: '', danmakuOpacity: 90, danmakuSize: 25, danmakuSpeed: 100, danmakuArea: 100, danmakuStroke: 'stroke', danmakuAntiBlock: true, danmakuFilter: 'all', danmakuBlock: '', customTheme: { accent: '#7c5cff', accent2: '#22d3ee', base: 'dark', bgImg: '', heroImg: '', bgSize: 100, heroSize: 100, bgPos: 'center', heroPos: 'center' } };
   function loadPrefs() {
     try {
       const p = { ...DEFAULT_PREFS, ...(JSON.parse(localStorage.getItem('vh-prefs') || '{}') || {}) };
+      // 音频律动可见度统一：老版本 30% 太淡，抬到柔和的 52%（桌面/手机同源，避免过白刺眼）
+      if (Number(p.visualOpacity) < 44 || Number(p.visualOpacity) === 45 || Number(p.visualOpacity) === 56 || Number(p.visualOpacity) === 78) p.visualOpacity = 52;
       p.customTheme = { ...DEFAULT_PREFS.customTheme, ...(p.customTheme || {}) };
       return p;
     } catch { return { ...DEFAULT_PREFS, customTheme: { ...DEFAULT_PREFS.customTheme } }; }
@@ -25,10 +51,13 @@
     document.documentElement.classList.toggle('compact', !!p.compact);
     document.documentElement.classList.toggle('no-anim', !!p.noAnim);
     document.documentElement.classList.toggle('liquid', p.liquidGlass !== false);
-    // 自动模式：NAS（serverLite）默认走轻量；手动 lite 强制轻量；full 始终完整
-    const effLite = p.perf === 'lite' || (((p.perf || 'auto') === 'auto') && !!state.serverLite);
+    // 自动模式：NAS（serverLite）或低配机（≤4线程）默认走轻量；手动 lite 强制轻量；full 始终完整
+    // 手机端强制轻量：关掉全屏毛玻璃/装饰动画，显著降低发热与耗电
+    const autoLite = (p.perf || 'auto') === 'auto' && (!!state.serverLite || (navigator.hardwareConcurrency || 8) <= 4);
+    const effLite = IS_MOBILE || p.perf === 'lite' || autoLite;
     document.documentElement.classList.toggle('perf-lite', effLite);
     state.effLite = effLite;   // 供频谱等 JS 动画降频使用
+    window.__MX_PERF_LITE = effLite; // 供 webgl-ambient 在初始化时同步降档
     document.documentElement.classList.toggle('hw-accel', p.hwAccel !== false);
     const wb = p.windowButtons || (p.macWindowDots === true ? 'mac' : 'win');
     document.documentElement.classList.toggle('mac-dots', wb !== 'win');
@@ -77,11 +106,13 @@
     $$('.icon-style-card').forEach(c => c.classList.toggle('active', c.dataset.iconstyle === style));
   }
 
+  const INIT_PREFS = loadPrefs();
   const state = {
     theme: localStorage.getItem('vh-theme') || 'dark',
-    prefs: loadPrefs(),
+    prefs: INIT_PREFS,
     health: null,
-    mode: 'video',
+    // 启动时默认栏位：设置里可自定义，未设置/无效值仍进影视
+    mode: STARTUP_MODES.includes(INIT_PREFS.startupMode) ? INIT_PREFS.startupMode : 'video',
     sources: [],
     sourcesExpanded: false,
     primaryExpanded: false,
@@ -209,6 +240,31 @@
     return data;
   }
 
+  /* ---------------- 切页打断：离开栏位立即中止该栏进行中的搜索/加载 ---------------- */
+  let navSeq = 0;
+  const navAborts = new Set();
+  function navTask() {
+    const gen = navSeq;
+    const ctrl = new AbortController();
+    navAborts.add(ctrl);
+    return { gen, ctrl, done: () => navAborts.delete(ctrl), stale: () => gen !== navSeq };
+  }
+  function abortNavTasks() {
+    navSeq++;
+    for (const c of navAborts) { try { c.abort(); } catch {} }
+    navAborts.clear();
+    const sug = $('#musicSuggest'); if (sug) sug.hidden = true;
+  }
+  function isNavStale(e) { return !!(e && (e.navStale || e.name === 'AbortError')); }
+  async function navApi(path, opts = {}, mode) {
+    const t = navTask();
+    try {
+      const data = await api(path, { ...opts, signal: t.ctrl.signal });
+      if (t.stale() || (mode && state.mode !== mode)) throw Object.assign(new Error('已切换栏位'), { navStale: true });
+      return data;
+    } finally { t.done(); }
+  }
+
   /* ---------------- 主题 ---------------- */
   function applyTheme(t) {
     if (!['dark', 'light', 'eva', 'custom'].includes(t)) t = 'dark';
@@ -314,7 +370,7 @@
           </div>
           <button type="button" class="p-fav ${isFavorite(item) ? 'on' : ''}" data-cfav="${idx}" title="${isFavorite(item) ? '取消收藏' : '收藏'}">♥</button>
           <div class="p-badges">
-            ${srcCount > 1 ? `<span class="p-badge multi">${srcCount} 源</span>` : '<span></span>'}
+            ${srcCount > 1 ? `<span class="p-badge multi">${srcCount}源</span>` : '<span></span>'}
             ${item.year ? `<span class="p-badge">${esc(item.year)}</span>` : ''}
           </div>
           <span class="p-play"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>
@@ -332,6 +388,7 @@
   }
 
   function renderResults() {
+    if (state.mode !== 'video') return; // 已切去其他栏位：绝不让晚到的影视结果顶出来
     const results = $('#results');
     const empty = $('#empty');
     const grid = $('#grid');
@@ -367,26 +424,27 @@
     const shN = (state.shorts || []).length;
     $('#resultInfo').innerHTML = `「<span class="kw">${esc(state.wd)}</span>」找到 <b>${state.items.length}</b> 部影片${shN ? ` <span style="color:var(--muted);font-size:12px">（短剧 ${shN} 部已单独归类，可在「发现 → 频道 → 短剧」查看）</span>` : ''} <span style="color:var(--muted);font-size:12px">· 耗时 ${(totalMs / 1000).toFixed(1)}s</span>`;
     // 源状态默认收起：只显示摘要，点「详情」才展开那一长串标签（先生反馈刷屏）
-    const okN = state.stats.filter(s => !s.error && !s.skipped).length;
+    const okN = state.stats.filter(s => !s.error).length;
     const errN = state.stats.filter(s => s.error).length;
-    const skipN = state.stats.filter(s => s.skipped).length;
     const pills = state.stats.map(s => s.error
       ? `<span class="stat-pill err" title="${escAttr(s.error)}"><i></i>${esc(s.name)} · ${esc(s.error)}</span>`
-      : s.skipped
-        ? `<span class="stat-pill skip" title="近期多次失败或超时，已自动跳过；单独点选该源可强制搜索"><i></i>${esc(s.name)} · 已跳过</span>`
-        : `<span class="stat-pill"><i></i>${esc(s.name)} · ${s.count} · ${s.ms}ms</span>`
+      : `<span class="stat-pill"><i></i>${esc(s.name)} · ${s.count} · ${s.ms}ms</span>`
     ).join('');
     $('#resultStats').innerHTML = `<details class="stats-details">
-      <summary class="stats-summary"><span class="stats-ok">● ${okN} 成功</span>${errN ? `<span class="stats-err">● ${errN} 失败</span>` : ''}${skipN ? `<span class="stats-skip">● ${skipN} 跳过</span>` : ''}<span class="stats-more">详情 ▾</span></summary>
+      <summary class="stats-summary"><span class="stats-ok">● ${okN} 成功</span>${errN ? `<span class="stats-err">● ${errN} 失败</span>` : ''}<span class="stats-more">详情 ▾</span></summary>
       <div class="stats-body">${pills}</div>
     </details>`;
   }
 
+  let searchCtrl = null;
+  let searchSeq = 0;
+  let searchSlowTimer = null;
   async function doSearch(wd) {
     wd = String(wd || '').trim();
     if (!wd) { toast('请输入关键词'); return; }
     if (state.mode === 'music') { musicSearch(wd); return; }
     if (state.mode === 'rank') setMode('video');
+    state.pendingVideoWd = '';
     state.wd = wd;
     $('#searchInput').value = wd;
     updateClearBtn();
@@ -403,13 +461,31 @@
 
     const q = new URLSearchParams({ wd });
     if (state.selectedSources.size) q.set('sources', [...state.selectedSources].join(','));
+    const seq = ++searchSeq;
+    if (searchCtrl) { try { searchCtrl.abort(); } catch {} }
+    searchCtrl = new AbortController();
+    const ctrl = searchCtrl;
+    navAborts.add(ctrl);
+    clearTimeout(searchSlowTimer);
+    searchSlowTimer = setTimeout(() => {
+      if (seq === searchSeq && state.mode === 'video') $('#resultInfo').innerHTML = `正在搜索「<span class="kw">${esc(wd)}</span>」… 慢源等待中，即将出结果`;
+    }, 3200);
     try {
-      const data = await api('/api/search?' + q.toString());
+      const data = await api('/api/search?' + q.toString(), { signal: ctrl.signal });
+      clearTimeout(searchSlowTimer);
+      navAborts.delete(ctrl);
+      if (ctrl === searchCtrl) searchCtrl = null;
+      if (seq !== searchSeq || state.mode !== 'video') return;
       state.items = data.items || [];
       state.shorts = data.shorts || [];
       state.stats = data.stats || [];
       renderResults();
     } catch (e) {
+      clearTimeout(searchSlowTimer);
+      navAborts.delete(ctrl);
+      if (ctrl === searchCtrl) searchCtrl = null;
+      if (e.name === 'AbortError' || seq !== searchSeq) return;
+      if (state.mode !== 'video') return;
       state.items = []; state.stats = [];
       results.hidden = true;
       empty.hidden = false;
@@ -479,6 +555,7 @@
   async function loadDetailForSource(idx) {
     const d = state.detail;
     if (!d) return;
+    const gen = navSeq;
     const src = d.item.sources[idx];
     if (!src) return;
     d.sourceIdx = idx;
@@ -487,10 +564,10 @@
     const loadingEl = body.querySelector('.detail-loading');
     if (loadingEl) loadingEl.innerHTML = '<div class="spinner"></div>正在获取播放地址…';
     try {
-      const data = await api(`/api/detail?sourceId=${enc(src.sourceId)}&vodId=${enc(src.vodId)}`);
+      const data = await navApi(`/api/detail?sourceId=${enc(src.sourceId)}&vodId=${enc(src.vodId)}`);
       const dt = data.detail;
       const noPlay = !dt || !Array.isArray(dt.groups) || !dt.groups.some(g => (g.episodes || []).some(ep => ep.playable));
-      if (noPlay && idx + 1 < d.item.sources.length) { toast(`「${src.sourceName}」无可用播放地址，自动尝试下一个源…`); return loadDetailForSource(idx + 1); }
+      if (noPlay && gen === navSeq && idx + 1 < d.item.sources.length) { toast(`「${src.sourceName}」无可用播放地址，自动尝试下一个源…`); return loadDetailForSource(idx + 1); }
       d.data = dt;
       renderDetail();
       enrichDoubanMeta(d.item.name || dt.name);
@@ -505,6 +582,7 @@
         }
       }
     } catch (e) {
+      if (isNavStale(e) || gen !== navSeq) return; // 已切去其他栏位：不再写详情、不再换源
       // 尝试下一个源
       if (idx + 1 < d.item.sources.length) {
         toast(`「${src.sourceName}」获取失败，尝试下一个源…`);
@@ -669,10 +747,20 @@
     };
 
     if (!looksLikeFile && window.Hls && Hls.isSupported()) {
-      const hls = new Hls({ maxBufferLength: 30, enableWorker: true, lowLatencyMode: false });
+      const hls = new Hls({
+        maxBufferLength: 30, enableWorker: true, lowLatencyMode: false,
+        capLevelToPlayerSize: false,          // 不按窗口大小砍画质
+        abrEwmaDefaultEstimate: 12000000,     // 起步按高速带宽估算，避免从低码率慢慢爬
+        abrBandWidthFactor: 0.95,
+        abrBandWidthUpFactor: 0.7
+      });
       state.playerHls = hls;
       // 多音轨：清单解析后按轨数显示切换按钮
       hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        // 默认锁定最高画质档，避免 ABR 保守策略把源站 1080P 降成 720P
+        if (hls.levels && hls.levels.length > 1) {
+          hls.currentLevel = (state.prefs || {}).videoQuality === 'auto' ? -1 : hls.levels.length - 1;
+        }
         const atBtn = $('#biliAudioTrackBtn');
         if (atBtn) atBtn.hidden = !(hls.audioTracks && hls.audioTracks.length > 1);
         const menu = $('#biliAudioTrackMenu'); if (menu) { menu.hidden = true; menu.dataset.built = ''; }
@@ -1584,8 +1672,104 @@
     });
   }
   function initVault() {
+    // 手机端 WebView 无原生文件选择器：改用纯前端头像选择器，离线可用且立即生效
+    const makeAvatar = (text, c1, c2) => {
+      const c = document.createElement('canvas'); c.width = c.height = 160;
+      const g = c.getContext('2d');
+      const grad = g.createLinearGradient(0, 0, 160, 160);
+      grad.addColorStop(0, c1); grad.addColorStop(1, c2);
+      g.fillStyle = grad; g.fillRect(0, 0, 160, 160);
+      g.fillStyle = '#fff'; g.font = 'bold 76px "HarmonyOS Sans SC", sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(text || '幕', 80, 84);
+      return c.toDataURL('image/jpeg', .9);
+    };
+    const applyAvatar = (url) => {
+      state.profile = state.profile || {};
+      state.profile.avatar = url;
+      renderProfile();
+      try { localStorage.setItem('mx-profile-avatar', url); } catch {}
+      const box = $('#mxAvatarPicker'); if (box) box.style.display = 'none';
+      api('/api/settings', { method: 'POST', body: { profile: { name: state.profile.name || '', avatar: url } } })
+        .then(() => toast('头像已更新'))
+        .catch(() => toast('头像已本地保存'));
+    };
+    const openAvatarPicker = () => {
+      let box = $('#mxAvatarPicker');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'mxAvatarPicker';
+        // 独立 overlay，不用 .modal 的 visibility/opacity 过渡，打开一次绘制到位不闪烁
+        box.style.cssText = 'position:fixed;inset:0;z-index:900;display:none;align-items:center;justify-content:center;background:rgba(2,3,6,.88);padding:16px';
+        box.innerHTML = '<div class="modal-box avatar-picker-box">'
+          + '<div class="ap-head"><b>更换头像</b><button type="button" class="icon-btn ghost" data-close="avpick">×</button></div>'
+          + '<div class="ap-grid" id="apGrid"></div>'
+          + '<div class="ap-custom"><input id="apText" maxlength="2" placeholder="输入 1~2 个字" value="幕">'
+          + '<div class="ap-colors" id="apColors"></div>'
+          + '<div style="display:flex;gap:8px">'
+          + '<button type="button" class="mini-btn ghost" id="apAlbum" style="flex:1">从相册选择</button>'
+          + '<button type="button" class="mini-btn primary" id="apGen" style="flex:1">生成头像</button></div></div>'
+          + '</div>';
+        document.body.appendChild(box);
+        box.addEventListener('click', e => {
+          if (e.target === box || e.target.closest('[data-close="avpick"]')) box.style.display = 'none';
+        });
+        const presets = [
+          ['幕', '#7c5cff', '#22d3ee'], ['MX', '#ff7a45', '#ffb56b'],
+          ['星', '#10b981', '#34d399'], ['野', '#f43f5e', '#fb7185'],
+          ['弹', '#8b5cf6', '#c084fc'], ['海', '#0ea5e9', '#38bdf8'],
+          ['夜', '#1e293b', '#475569'], ['光', '#f59e0b', '#fbbf24']
+        ];
+        const grid = $('#apGrid');
+        if (grid) grid.innerHTML = presets.map(([t, c1, c2], i) =>
+          `<button type="button" class="ap-item" data-ap="${i}" title="${esc(t)}"><img src="${makeAvatar(t, c1, c2)}" alt="${esc(t)}"></button>`
+        ).join('');
+        grid?.addEventListener('click', e => {
+          const b = e.target.closest('[data-ap]'); if (!b) return;
+          const [t, c1, c2] = presets[Number(b.dataset.ap)];
+          applyAvatar(makeAvatar(t, c1, c2));
+        });
+        const colors = ['#7c5cff,#22d3ee', '#ff7a45,#ffb56b', '#10b981,#34d399',
+          '#f43f5e,#fb7185', '#0ea5e9,#38bdf8', '#1e293b,#475569'];
+        const cs = $('#apColors');
+        if (cs) {
+          cs.innerHTML = colors.map((c, i) =>
+            `<button type="button" class="ap-color${i === 0 ? ' on' : ''}" data-c="${c}" style="background:linear-gradient(135deg,${c.replace(',', ',')})"></button>`
+          ).join('');
+          cs.addEventListener('click', e => {
+            const b = e.target.closest('[data-c]'); if (!b) return;
+            cs.querySelectorAll('.ap-color').forEach(x => x.classList.toggle('on', x === b));
+          });
+        }
+        $('#apGen')?.addEventListener('click', () => {
+          const t = ($('#apText')?.value || '').trim().slice(0, 2) || '幕';
+          const c = cs?.querySelector('.ap-color.on')?.dataset.c || colors[0];
+          const [c1, c2] = c.split(',');
+          applyAvatar(makeAvatar(t, c1, c2));
+        });
+        $('#apAlbum')?.addEventListener('click', () => {
+          box.style.display = 'none';
+          const afEl = $('#vaultAvatarFile');
+          if (afEl) { afEl.dataset.allow = '1'; afEl.click(); }
+        });
+      }
+      box.style.display = 'flex';
+    };
+    const editLabel = $('.vault-avatar-edit');
+    if (editLabel && IS_MOBILE) {
+      // 去掉 label 的 for 绑定，杜绝原生文件选择器与自定义弹窗双触发闪烁
+      editLabel.removeAttribute('for');
+      editLabel.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); openAvatarPicker(); }, true);
+    }
     // 用户资料：头像选择 → 压缩到合理尺寸 → 预览
     const af = $('#vaultAvatarFile');
+    if (af && IS_MOBILE) {
+      // 仅「从相册选择」按钮可触发原生 input，杜绝意外弹文件选择器造成闪烁
+      af.addEventListener('click', e => {
+        if (af.dataset.allow !== '1') e.preventDefault();
+        else af.dataset.allow = '';
+      }, true);
+    }
     if (af) af.addEventListener('change', () => {
       const f = af.files && af.files[0]; if (!f) return;
       const r = new FileReader();
@@ -1596,10 +1780,7 @@
           const ctx = c.getContext('2d');
           const s = Math.min(img.width, img.height);
           ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
-          state.profile = state.profile || {};
-          state.profile.avatar = c.toDataURL('image/jpeg', 0.82);
-          renderProfile();
-          toast('头像已选好，点「保存资料」生效');
+          applyAvatar(c.toDataURL('image/jpeg', 0.82));
         };
         img.src = r.result;
       };
@@ -1820,6 +2001,7 @@
   }
   async function loadMusicScripts() {
     try {
+      // 音乐源状态属全局能力，不参与切页打断：避免安装/刷新源时被中断
       const data = await api('/api/music/scripts');
       state.music.scripts = data.scripts || [];
       state.music.platforms = data.platforms || {};
@@ -1864,7 +2046,7 @@
       // 星海模式只是切换了平台栏选项集合，搜索仍按用户实际选的平台走；
       // 只有明确选「星海」时才走星海聚合（wy/kw/kg）。
       const src = state.music.platform || (state.music.mode === 'xinghai' ? 'xinghai' : 'all');
-      const data = await api('/api/music/search?wd=' + enc(wd) + '&source=' + enc(src));
+      const data = await navApi('/api/music/search?wd=' + enc(wd) + '&source=' + enc(src));
       if (seq !== musicSearchSeq) return;   // 已有更新的搜索，丢弃这次结果
       m.items = data.list || data.items || [];
       m.total = data.total || m.items.length;
@@ -1877,7 +2059,7 @@
       }
       renderMusicList();
     } catch (e) {
-      if (seq !== musicSearchSeq) return;
+      if (isNavStale(e) || seq !== musicSearchSeq) return;
       m.items = [];
       listEl.innerHTML = `<div class="music-empty"><b>搜索失败</b><br>${esc(e.message)}</div>`;
     }
@@ -2084,6 +2266,7 @@
   // 逐字歌词（卡拉OK）：按行时长把字符均分，逐帧推进填充比例；LRC 没有字级时间戳时的近似实现
   let karaokeRaf = 0;
   function karaokeTick() {
+    if (document.hidden) { karaokeRaf = 0; return; }
     const L = state.music.lyric, a = $('#musicAudio');
     const on = state.music.karaokeOn && L && L.lines && L.lines.length;
     if (!on) { karaokeRaf = 0; return; }
@@ -2128,24 +2311,32 @@
   function syncAmbient() {
     if (!window.MXAmbient) return;
     const root = document.documentElement;
+    // 手机端在 perf-lite 下也开启气泡（WebGL 已限帧 24fps / 90 万像素控发热）
     const enabled = state.prefs.ambientOn !== false && root.classList.contains('liquid')
-      && !root.classList.contains('perf-lite') && !root.classList.contains('no-anim');
+      && !root.classList.contains('no-anim')
+      && (!root.classList.contains('perf-lite') || IS_MOBILE);
     try {
       if (!enabled) { window.MXAmbient.stop(); return; }
       const discOpen = $('#discModal')?.classList.contains('open');
       const style = mxDiscStyle();
+      // 液态球模式气泡恒开且隐藏开关；其余唱片样式由工具栏「气泡」开关控制；首页气泡默认开
       const wantOrb = discOpen && style === 'round';
-      // 首页气泡默认开；唱片页气泡由工具栏「气泡」开关单独控制（黑胶/方图/旋转唱片三模式），液态球恒开
       const wantAmbient = (!discOpen && state.prefs.pageAmbientOn !== false)
         || (discOpen && (style === 'round' || state.prefs.discBubbleOn !== false));
       if (!wantOrb && !wantAmbient) { window.MXAmbient.stop(); return; }
-      // 复用主程序频谱：captureStream 影子流，跨域不静音；仅在需要画球(律动明显)时确保接上
-      try { if (wantOrb && ensureAudioGraph()) attachVisualStream(); } catch {}
+      // 复用主程序频谱：captureStream 影子流，跨域不静音；主页/唱片页气泡均随音乐律动
+      try {
+        if (ensureAudioGraph()) {
+          if (visualCtx && visualCtx.state === 'suspended') visualCtx.resume().catch(() => {});
+          attachVisualStream();
+        }
+      } catch {}
       if (visualAnalyser) window.MXAmbient.setAnalyser(visualAnalyser);
       window.MXAmbient.start(wantOrb ? 'orb' : 'ambient', discOpen && (wantOrb || state.prefs.discBubbleOn !== false));
       if (wantOrb) {
-        const cover = $('#discRoundImg')?.complete ? $('#discRoundImg') : null;
-        if (cover && cover.naturalWidth) window.MXAmbient.setCover(cover);
+        const cover = ['#discRoundImg', '#discCoverImg', '#discSquareImg', '.mp-cover img']
+          .map(s => $(s)).find(el => el && el.complete && el.naturalWidth);
+        if (cover) window.MXAmbient.setCover(cover);
         window.MXAmbient.refresh();
       }
     } catch {}
@@ -2312,7 +2503,7 @@
           el.addEventListener('load', () => {
             el.style.display = ''; holder.classList.remove('no-pic');
             // 封面到位后喂给 WebGL 球（跨域图无法作纹理时 shader 自动退回纯球）
-            if ((id === 'discRoundImg' || id === 'discSquareImg') && window.MXAmbient && window.MXAmbient.isActive && window.MXAmbient.isActive()) {
+            if ((id === 'discRoundImg' || id === 'discCoverImg' || id === 'discSquareImg') && window.MXAmbient && window.MXAmbient.isActive && window.MXAmbient.isActive()) {
               try { window.MXAmbient.setCover(el); } catch {}
             }
           });
@@ -2655,7 +2846,7 @@
     const ci = $('#discColor'); if (ci) ci.value = c;
     $$('#discPalette button').forEach(b => b.classList.toggle('active', b.dataset.vcolor.toLowerCase() === c.toLowerCase()));
   }
-  let lastVisualDraw = 0;
+  let lastVisualDraw = 0, visualBins = null;
   // 把频谱画到指定 canvas（唱片页 / 底部播放条共用）
   function paintSpectrum(cv, arr, dpr) {
     const w = cv.clientWidth, h = cv.clientHeight;
@@ -2714,7 +2905,7 @@
     const sens = visualSens || 1;
     for (let i = 0; i < cols; i++) {
       // 软压缩(tanh)替代硬截断：强信号保留峰谷与高频细节，永不触顶成一片平墙
-      bars[i] = active ? Math.tanh(bars[i] * sens * 0.92) : 0;
+      bars[i] = active ? Math.tanh(bars[i] * sens * 1.35) : 0;
     }
 
     /* 跨域音源兜底：星海/部分直链被浏览器 taint，captureStream 拿到全 0 → 上面 bars 只有 base 平线。
@@ -2768,7 +2959,9 @@
     const alpha = Math.max(0, Math.min(100, op)) / 100;
     // 律动跟随音量但更敏感：用平方根映射，小音量（如 0.12）也有明显起伏；静音仍归零
     const volRaw = audioEl && !audioEl.muted ? Math.max(0, Math.min(1, Number(audioEl.volume) || 0)) : 0;
-    const volScale = Math.min(1, Math.sqrt(volRaw) * 1.6);
+    let volScale = Math.min(1, Math.sqrt(volRaw) * 1.6);
+    // 小音量下律动仍要明显；静音/暂停仍归零
+    if (audioEl && !audioEl.paused && !audioEl.muted && volRaw > 0) volScale = Math.max(0.82, volScale);
     const motion = state.prefs.visualMotion || 'bounce';
 
     const pitch = cv.width / cols;   // 每列实际占位（含间隙），保证铺满整宽
@@ -2777,7 +2970,7 @@
 
     if (motion === 'spectrum') {
       /* 频谱：细柱从基线升起，尖峰高低错落，下方带淡倒影；颜色跟随调色设置 */
-      const baseline = Math.floor(H * 0.8);
+      const baseline = Math.floor(H * 0.9);
       const room = Math.max(1, baseline - 3);
       ctx.fillStyle = mxVisualColor();
       for (let i = 0; i < cols; i++) {
@@ -2785,7 +2978,8 @@
         const lit = Math.min(baseline - 2, Math.round(v * room));
         const x = Math.round(i * pitch);
         if (lit > 0) ctx.fillRect(x, baseline - lit, bw, lit);
-        if (lit > 1) { ctx.globalAlpha = alpha * 0.22; ctx.fillRect(x, baseline + 1, bw, Math.min(Math.round(lit * 0.5), H - baseline - 1)); ctx.globalAlpha = alpha; }
+        // 底部淡倒影：压低对比，不叠加白色帽，柱体保持柔和单色
+        if (lit > 1) { ctx.globalAlpha = alpha * 0.16; ctx.fillRect(x, baseline + 1, bw, Math.min(Math.round(lit * 0.45), H - baseline - 1)); ctx.globalAlpha = alpha; }
       }
     } else if (motion === 'waves' || motion === 'wave') {
       /* Lume waves：绕中线镜像的彩色纺锤体，绿→青→蓝→紫→粉。静止时小胶囊，随音量伸缩 */
@@ -2859,14 +3053,16 @@
     const discOn = !!(state.music.visualOn && disc && !disc.hidden && disc.clientWidth);
     const mpOn = !!(mp && mp.clientWidth && audio && !audio.paused);
     const dockOn = !!(dockVis && dockVis.clientWidth && audio && !audio.paused);
+    if (document.hidden) { visualRaf = 0; return; }
     if (!visualAnalyser || (!discOn && !mpOn && !dockOn)) { visualRaf = 0; return; }
-    // 轻量模式频谱降到约 15fps，省 CPU（NAS 双核友好）
+    // 轻量模式频谱降到 12~15fps，省 CPU（NAS/低配/手机友好）
     if (state.effLite && typeof ts === 'number') {
-      if (ts - lastVisualDraw < 66) { visualRaf = requestAnimationFrame(drawVisual); return; }
+      if (ts - lastVisualDraw < (IS_MOBILE ? 83 : 66)) { visualRaf = requestAnimationFrame(drawVisual); return; }
       lastVisualDraw = ts;
     }
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const arr = new Uint8Array(visualAnalyser.frequencyBinCount);
+    const dpr = Math.min(state.effLite ? 1.25 : 2, window.devicePixelRatio || 1);
+    if (!visualBins || visualBins.length !== visualAnalyser.frequencyBinCount) visualBins = new Uint8Array(visualAnalyser.frequencyBinCount);
+    const arr = visualBins;
     visualAnalyser.getByteFrequencyData(arr);
     if (discOn) paintSpectrum(disc, arr, dpr);
     if (mpOn) paintSpectrum(mp, arr, dpr);
@@ -2920,6 +3116,8 @@
     updateMusicTransport();
     // 音频显示记住用户选择：打开唱片页时若之前开着，自动恢复
     if (state.music.visualOn) { try { startVisual(); } catch {} }
+    // 手机端默认开音频律动频谱（与桌面一致），用户可点「音频显示」关闭
+    if (IS_MOBILE && localStorage.getItem('mx-visual-on') === null) { try { startVisual(); } catch {} }
     // 启动 RuiC 沉浸式 WebGL 背景（液态球/方球 + 动态点阵，随音乐律动）
     syncAmbient();
   }
@@ -3396,6 +3594,7 @@
       $('#mpName').textContent = track.name;
       $('#mpSub').textContent = `${track.singer || '未知歌手'}${track.album ? ' · ' + track.album : ''}`;
       syncMiniDock(track);
+      updatePlayerFloat();
       const cov = $('#mpCover');
       if (cov) cov.innerHTML = track.pic ? `<img src="${esc(proxyImg(track.pic))}" alt="">` : '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M9 18V6l10-2v12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7" cy="18" r="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17" cy="16" r="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
       $('#mpQuality').textContent = String(r.quality || '').toUpperCase();
@@ -3631,6 +3830,7 @@
   function loadPrefsUI() {
     const p = state.prefs;
     const chk = (id, v) => { const el = $(id); if (el) el.checked = !!v; };
+    const sm = $('#setStartupMode'); if (sm) sm.value = STARTUP_MODES.includes(p.startupMode) ? p.startupMode : 'video';
     const ca = $('#setCloseAction'); if (ca) ca.value = p.closeAction === 'quit' ? 'quit' : 'tray';
     chk('#setCompact', p.compact); chk('#setNoAnim', p.noAnim);
     chk('#setAutoplay', p.autoplay !== false); chk('#setResume', p.resume !== false); chk('#setRememberVol', p.rememberVol !== false);
@@ -3728,6 +3928,13 @@
       } catch (err) { toast('窗口操作失败：' + err.message, 3200); }
     });
     const chk = (id, key) => { const el = $(id); if (el) el.addEventListener('change', () => { p[key] = el.checked; savePrefs(); }); };
+    const smSel = $('#setStartupMode');
+    if (smSel) smSel.addEventListener('change', () => {
+      const m = STARTUP_MODES.includes(smSel.value) ? smSel.value : 'video';
+      state.prefs.startupMode = m;
+      savePrefs();
+      toast('已设为：下次打开软件直接进入「' + (STARTUP_MODE_NAMES[m] || m) + '」');
+    });
     const caSel = $('#setCloseAction');
     if (caSel) caSel.addEventListener('change', () => { state.prefs.closeAction = caSel.value === 'quit' ? 'quit' : 'tray'; savePrefs(); toast('已设为：' + (state.prefs.closeAction === 'quit' ? '关闭窗口直接退出' : '关闭窗口后台托盘运行')); });
     chk('#setCompact', 'compact'); chk('#setNoAnim', 'noAnim');
@@ -3968,7 +4175,7 @@
   }
 
   function dmLoop(ts) {
-    if (!dm.active) return;
+    if (!dm.active || document.hidden) return;
     const c = dm.canvas, ctx = dm.ctx, video = $('#video');
     if (!c || !ctx || !video) return;
     const dpr = window.devicePixelRatio || 1;
@@ -4415,7 +4622,7 @@
       const fopt = t.closest('.f-opt');
       if (fopt) { state.discover.filters[fopt.dataset.fkey] = fopt.dataset.fval; renderFilterRows(); loadDiscover(true); return; }
       if (t.closest('#discoverMoreBtn')) { state.discover.page = (state.discover.page || 1) + 1; loadDiscover(false); return; }
-      if (t.closest('#radioSearchBtn')) { const q = $('#radioSearchInput').value.trim(); try { const r = await api('/api/live/radio?q=' + enc(q)); state.live.stations = r.stations || []; renderLiveGrid(); document.querySelector('#liveGrid').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (err) { toast('电台搜索失败：' + err.message); } return; }
+      if (t.closest('#radioSearchBtn')) { const q = $('#radioSearchInput').value.trim(); try { const r = await navApi('/api/live/radio?q=' + enc(q)); state.live.stations = r.stations || []; renderLiveGrid(); document.querySelector('#liveGrid').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (err) { if (!isNavStale(err)) toast('电台搜索失败：' + err.message); } return; }
       const ltab = t.closest('[data-livetab]');
       if (ltab) { stopLive(); loadLiveTab(ltab.dataset.livetab); return; }
       const lcard = t.closest('[data-live]');
@@ -4739,8 +4946,10 @@
         `<button type="button" class="ms-item" data-si="${i}"><svg viewBox="0 0 24 24" width="15" height="15"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="ms-name">${esc(x.name)}</span>${x.singer ? `<span class="ms-singer">${esc(x.singer)}</span>` : ''}</button>`
       ).join('');
       const sr = $('#searchForm').getBoundingClientRect();
-      sugg.style.left = Math.max(8, sr.left) + 'px';
-      sugg.style.width = Math.max(sr.width, 360) + 'px';
+      // 贴合搜索框宽度并严格限制在视口内，杜绝右侧被裁切
+      const sw = Math.max(240, Math.min(window.innerWidth - 16, sr.width));
+      sugg.style.width = sw + 'px';
+      sugg.style.left = Math.max(8, Math.min(sr.left, window.innerWidth - sw - 8)) + 'px';
       sugg.style.top = (sr.bottom + 8) + 'px';
       sugg.hidden = false;
     };
@@ -4752,8 +4961,8 @@
       const seq = ++suggSeq;
       suggTimer = setTimeout(async () => {
         try {
-          const r = await api('/api/music/suggest?wd=' + encodeURIComponent(wd));
-          if (seq !== suggSeq || input.value.trim() !== wd) return;
+          const r = await navApi('/api/music/suggest?wd=' + encodeURIComponent(wd));
+          if (seq !== suggSeq || input.value.trim() !== wd || state.mode !== 'music') return;
           renderSugg((r && r.items) || []);
         } catch {}
       }, 220);
@@ -5108,7 +5317,14 @@
       if (tab.dataset.tab === 'sync') { uploadClientState(); loadSyncState(); }
     }));
     // 检测更新面板：显示当前版本 + 从 GitHub 检测 + 电脑端热更新
-    function versionText() { return (state.health && state.health.version) ? 'v' + state.health.version : 'v0.7.0'; }
+    // 手机端本地内核无真实 package.json，版本以入口 HTML 的 app.js?v= 为准，避免空版本号或 bundle 假值 1.3.0
+    function versionText() {
+      if (IS_MOBILE) {
+        const m = String(document.querySelector('script[src*="app.js"]')?.getAttribute('src') || '').match(/[?&]v=(\d+\.\d+\.\d+)/);
+        return m ? 'v' + m[1] : 'v0.7.2';
+      }
+      return (state.health && state.health.version) ? 'v' + state.health.version : 'v0.7.2';
+    }
     let updPollTimer = null, updReadyShown = false;
     function showUpdateReady() {
       if (updReadyShown) return;
@@ -5150,26 +5366,50 @@
       const l = $('#updLocal'); if (l) l.textContent = versionText();
       try { renderHotStatus(await api('/api/update/status')); } catch {}
     }
-    // 启动检测更新：需要更新时弹窗，可迅速 X 掉，也可选更不更新
+    // 更新跳过状态：localStorage + 原生 SharedPreferences 双写，避免 WebView 清缓存后复发
+    const skipKeyOf = v => 'mx-skip-update-' + v;
+    const isUpdateSkipped = v => {
+      if (!v) return false;
+      try { const s = localStorage.getItem(skipKeyOf(v)); if (s === '1' || s === 'true') return true; } catch {}
+      try { if (window.MXNative?.getPref && window.MXNative.getPref(skipKeyOf(v)) === '1') return true; } catch {}
+      return false;
+    };
+    const markUpdateSkipped = v => {
+      if (!v) return;
+      try { localStorage.setItem(skipKeyOf(v), '1'); } catch {}
+      try { window.MXNative?.savePref && window.MXNative.savePref(skipKeyOf(v), '1'); } catch {}
+    };
+    // 启动检测更新：30 分钟内复用缓存结果，省电省流量；勾选即永久跳过该版本
     async function checkUpdateOnStart() {
       try {
         const st = await api('/api/update/status');
         renderHotStatus(st);
         if (st.ready) { showUpdateReady(); return; }
-        const r = await api('/api/update/check');
+        let r = null;
+        try {
+          const cache = JSON.parse(localStorage.getItem('mx-update-cache') || 'null');
+          if (cache && cache.r && cache.r.local && Date.now() - cache.t < 30 * 60 * 1000) r = cache.r;
+        } catch {}
+        if (!r) {
+          r = await api('/api/update/check');
+          try { localStorage.setItem('mx-update-cache', JSON.stringify({ t: Date.now(), r })); } catch {}
+        }
         if (!r.ok || !r.hasUpdate) return;
         if (st.desktop && st.autoDownload) { startHotDownload(); return; }
-        if (localStorage.getItem('mx-skip-update-' + r.latest) === '1') return;
+        if (isUpdateSkipped(r.latest)) return;
         const modal = $('#updateNoticeModal'); if (!modal) return;
         modal.hidden = false;
-        $('#updNoticeTitle').textContent = '幕星 MX v' + r.latest;
-        $('#updNoticeMeta').textContent = '当前版本 v' + r.local + (r.publishedAt ? ' · 发布于 ' + String(r.publishedAt).slice(0, 10) : '');
+        const curVer = r.local || versionText().replace(/^v/, '');
+        $('#updNoticeTitle').textContent = '幕星 MX v' + (r.latest || '—');
+        $('#updNoticeMeta').textContent = '当前版本 v' + curVer + (r.publishedAt ? ' · 发布于 ' + String(r.publishedAt).slice(0, 10) : '');
         $('#updNoticeNotes').textContent = r.notes || '修复与优化，详见 Release 页面。';
-        const skip = $('#updNoticeSkip'); if (skip) skip.checked = false;
+        const skip = $('#updNoticeSkip'); if (skip) { skip.checked = false; skip.dataset.ver = r.latest; }
         const closeNotice = () => {
-          if (skip && skip.checked) { try { localStorage.setItem('mx-skip-update-' + r.latest, '1'); } catch {} }
+          if (skip && skip.checked) markUpdateSkipped(r.latest);
           modal.hidden = true;
         };
+        // 勾选瞬间即写入，不必等点「暂不更新」/「×」，防止直接退出后重复弹窗
+        if (skip) skip.onchange = () => { if (skip.checked) markUpdateSkipped(r.latest); };
         $('#updNoticeX').onclick = closeNotice;
         $('#updNoticeLater').onclick = closeNotice;
         $('#updNoticeGo').onclick = () => {
@@ -5194,7 +5434,7 @@
     $('#updRestartBtn')?.addEventListener('click', doRestartUpdate);
     $('#updReadyRestart')?.addEventListener('click', doRestartUpdate);
     $('#updReadyLater')?.addEventListener('click', () => { const m = $('#updateReadyModal'); if (m) m.hidden = true; });
-    setTimeout(checkUpdateOnStart, 3500);
+    // 装好即用：取消启动自动检查更新/弹窗，仅保留设置页手动检查入口
     const updBtn = $('#updCheckBtn');
     if (updBtn) updBtn.addEventListener('click', async () => {
       const st = $('#updStatus'), res = $('#updResult');
@@ -5219,7 +5459,7 @@
             }).join('');
             const cmpL = (() => { const a = String(r.local || '').split('.').map(Number), b = String(r.latest || '').split('.').map(Number); for (let i = 0; i < 3; i++) { const x = a[i] || 0, y = b[i] || 0; if (x !== y) return x > y ? 1 : -1; } return 0; })();
             const label = r.hasUpdate ? '发现新版本' : (cmpL > 0 ? '本地版本更新' : '已是最新');
-            res.innerHTML = `<div><span class="upd-badge">${label}</span>当前 <b>${esc(r.local)}</b> → 最新 <b>${esc(r.latest)}</b></div>`
+            res.innerHTML = `<div><span class="upd-badge">${label}</span>当前 <b>v${esc(r.local)}</b> → 最新 <b>v${esc(r.latest)}</b></div>`
               + (r.publishedAt ? `<div style="color:var(--muted);font-size:12px;margin-top:6px">发布时间：${esc(String(r.publishedAt).slice(0, 10))}</div>` : '')
               + (assets ? `<div class="upd-assets">${assets}</div>` : '')
               + (r.notes ? `<div class="upd-notes">${esc(r.notes)}</div>` : '')
@@ -5294,6 +5534,30 @@
       ['#discStyleSwitch', '.dss-btn'], // 唱片页封面三切换也用滑动胶囊
       ['#lxSide', '.lx-nav']          // 手机音乐左侧栏做滑动胶囊（先生图1要求）
     ];
+    // ===== 液态玻璃滑动胶囊（全栏位统一版）=====
+    // 所有切换组统一 CSS contain:paint，胶囊与按钮同处滚动内容坐标系；
+    // 唯一公式 x = active.offsetLeft，与滚动、动画、渲染帧完全无关。
+    const placeGlider = (c, gl, active, animate) => {
+      const x = active.offsetLeft, y = active.offsetTop;
+      const next = 'translate(' + x + 'px, ' + y + 'px)';
+      const prev = gl.dataset.gx !== undefined ? parseFloat(gl.dataset.gx) : x;
+      gl.dataset.gx = String(x);
+      gl.dataset.pos = next;
+      gl.style.width = active.offsetWidth + 'px';
+      gl.style.height = active.offsetHeight + 'px';
+      gl.style.opacity = '1';
+      if (animate && Math.abs(x - prev) > .5) {
+        gl.style.transition = 'none';
+        gl.style.transform = 'translate(' + prev + 'px, ' + y + 'px)';
+        void gl.offsetWidth;
+        gl.style.transition = '';
+        gl.style.transform = next;
+      } else {
+        gl.style.transition = 'none';
+        gl.style.transform = next;
+        gl.style.transition = '';
+      }
+    };
     const refreshGliders = () => {
       GLIDER_GROUPS.forEach(([sel, btnSel]) => {
         const c = document.querySelector(sel);
@@ -5305,60 +5569,59 @@
         if (!gl) {
           gl = document.createElement('span'); gl.className = 'ui-glider';
           const core = document.createElement('span'); core.className = 'ui-glider-core';
-          gl.appendChild(core);   // 内层承担背景/形变，外层只做位移，二者 transform 互不冲突
+          gl.appendChild(core);
           c.insertBefore(gl, c.firstChild);
         }
-        if (!c.getClientRects().length) { gl.style.opacity = '0'; return; }   // 隐藏页：注入但不定位
+        if (!c.getClientRects().length) { gl.style.opacity = '0'; return; }
         const active = c.querySelector(btnSel + '.active');
         if (!active || !active.offsetWidth) { gl.style.opacity = '0'; return; }
-        gl.style.opacity = '1';
-        gl.style.width = active.offsetWidth + 'px';
-        // 支持二维定位：单行用 offsetLeft；网格(窄屏两行)还需 offsetTop 与高度
-        const top = active.offsetTop, ah = active.offsetHeight;
-        gl.style.height = ah + 'px';
-        const nextTransform = `translate(${active.offsetLeft}px, ${top}px)`;
-        const moved = gl.dataset.pos && gl.dataset.pos !== nextTransform;
-        const first = !gl.dataset.pos; // 首次定位（含刚启动打开唱片页）直接落位，不从默认 0 滑过去
-        if (first) gl.style.transition = 'none';
-        gl.style.transform = nextTransform;
-        gl.dataset.pos = nextTransform;
-        if (first) requestAnimationFrame(() => { gl.style.transition = ''; });
-        // 胶囊滑动期间冻结按钮文字颜色，等胶囊到位(0.5s)才换色，杜绝"动画没到字先到"
-        if (moved && !first) {
+        const first = !gl.dataset.pos;
+        const prevPos = gl.dataset.pos;
+        placeGlider(c, gl, active, !first);
+        if (prevPos && prevPos !== gl.dataset.pos && !first) {
           c.classList.add('glider-moving');
           clearTimeout(c.__gliderTimer);
-          c.__gliderTimer = setTimeout(() => c.classList.remove('glider-moving'), 540);
+          c.__gliderTimer = setTimeout(() => c.classList.remove('glider-moving'), 620);
         }
       });
     };
-    window.__refreshGliders = refreshGliders;   // 便于切页后强制刷新
-    // 监听切换组子节点/active 变化：innerHTML 重建或切 active 后自动重注入并定位胶囊
-    GLIDER_GROUPS.forEach(([sel]) => {
+    window.__refreshGliders = refreshGliders;
+    GLIDER_GROUPS.forEach(([sel, btnSel]) => {
       const c = document.querySelector(sel); if (!c || c.__gliderMO) return;
       c.__gliderMO = new MutationObserver(() => {
-        // 仅当胶囊缺失（innerHTML 重建）时重新注入，避免 class 变化引发循环
         const hasGl = [...c.children].some(x => x.classList && x.classList.contains('ui-glider'));
         if (!hasGl) requestAnimationFrame(refreshGliders);
       });
       c.__gliderMO.observe(c, { childList: true });
+      c.addEventListener('scroll', () => {
+        const gl = c.querySelector(':scope > .ui-glider');
+        const act = c.querySelector(btnSel + '.active');
+        if (gl && act) placeGlider(c, gl, act, false);
+      }, { passive: true });
     });
     // 碰撞挤压动画：触发胶囊内层形变（拉伸→压扁→回弹），轻量模式跳过
     const squishGlider = (gl) => {
-      if (!gl || state.effLite) return;
+      if (!gl || (state.effLite && !IS_MOBILE)) return;
       const core = gl.querySelector('.ui-glider-core') || gl;
       core.classList.remove('squashing');
       void core.offsetWidth;            // 强制重排，保证连续点击能重放
       core.classList.add('squashing');
-      setTimeout(() => core.classList.remove('squashing'), 520);
+      setTimeout(() => core.classList.remove('squashing'), 580);
     };
     // 点击任一切换组 / 窗口缩放后重定位胶囊
     document.addEventListener('click', e => {
       const group = e.target.closest('.mode-switch, .platform-switch, .music-mode-switch, #settingsNav, #discStyleSwitch, #lxSide');
       if (!group) return;
       // 点击瞬间同步冻结文字颜色并定位胶囊，绝不出现"动画没到字先变白"（先生实机反馈）
+      group.classList.remove('glider-scrolling');
+      clearTimeout(group.__gliderScrollTimer);
+      group.__clicking = true;
+      clearTimeout(group.__clickTimer);
+      group.__clickTimer = setTimeout(() => { group.__clicking = false; }, 650);
       group.classList.add('glider-moving');
       clearTimeout(group.__gliderTimer);
-      group.__gliderTimer = setTimeout(() => group.classList.remove('glider-moving'), 560);
+      group.__gliderTimer = setTimeout(() => group.classList.remove('glider-moving'), 620);
+      // 与其它切换组完全统一：只刷新胶囊，不额外改容器 scrollLeft
       refreshGliders();
       // 形变：平台/通用切换组用 ui-glider-core（LX/星海专用 glider 靠按钮 :active 按压，不叠加形变以免破坏 translateX）
       const gl = group.querySelector(':scope > .ui-glider');
@@ -5572,10 +5835,11 @@
     maoyan: { name: '院线上映', types: { movie: '正在热映' } }
   };
   async function loadRankSources() {
+    const gen = navSeq;
     try {
-      const d = await api('/api/rank/sources');
+      const d = await navApi('/api/rank/sources');
       if (d && d.sources && Object.keys(d.sources).length) state.rank.sources = d.sources;
-    } catch (e) {}
+    } catch (e) { if (isNavStale(e) || gen !== navSeq) return; }
     if (!state.rank.sources || !Object.keys(state.rank.sources).length) state.rank.sources = RANK_FALLBACK_SOURCES;
     renderRankTabs();
   }
@@ -5594,18 +5858,20 @@
   async function loadRank(force) {
     const r = state.rank;
     if (r.loading) return;
+    const gen = navSeq;
     r.loading = true;
     const grid = $('#rankGrid');
     if (grid) grid.innerHTML = `<div class="rank-loading"><div class="spinner"></div><span>正在获取${esc((r.sources && r.sources[r.source] && r.sources[r.source].name) || '榜单')}…</span></div>`;
     try {
-      const d = await api(`/api/rank?source=${enc(r.source)}&type=${enc(r.type)}&limit=30${force ? '&_=' + Date.now() : ''}`);
+      const d = await navApi(`/api/rank?source=${enc(r.source)}&type=${enc(r.type)}&limit=30${force ? '&_=' + Date.now() : ''}`);
       r.list = d.list || [];
       r.updatedAt = d.updatedAt || Date.now();
       renderRank();
     } catch (e) {
+      if (isNavStale(e) || gen !== navSeq) return;
       r.list = [];
       if (grid) grid.innerHTML = `<div class="rank-empty">获取榜单失败：${esc(e.message)}<br>稍后重试或切换其他榜单来源</div>`;
-    } finally { r.loading = false; }
+    } finally { if (gen === navSeq) r.loading = false; }
   }
   function renderRank() {
     const r = state.rank;
@@ -5661,32 +5927,40 @@
     }
   }
 
-  // 播放条：音乐页显示大播放条；其他栏目显示左下角 miniDock（功能完整）
+  // 播放条：没在放歌一律隐藏；音乐/下载库用底部横贯条，其他栏目用左下角 miniDock
   function updatePlayerFloat() {
     const p = $('#musicPlayer'); if (!p) return;
-    // 先生规则：只有「音乐」「下载库」两个栏位用底部横贯播放器；其余栏位一律左下角 mini-dock 小条
     const bottomBarModes = ['music', 'library'];
     const useBottomBar = bottomBarModes.includes(state.mode);
     const hasAudio = !!(state.music && state.music.playingTrack) || !!state._libAudioOn;
     p.classList.toggle('floating', !useBottomBar);
+    p.hidden = !(useBottomBar && hasAudio);
     const dock = $('#miniDock');
     if (dock) {
       const showDock = !useBottomBar && hasAudio;
       dock.hidden = !showDock;
       document.body.classList.toggle('md-active', showDock);
     }
+    document.body.classList.toggle('mp-visible', !p.hidden);
   }
   function setMode(mode) {
     const allowed = ['video', 'music', 'discover', 'rank', 'live', 'fav', 'history', 'library'];
     if (!allowed.includes(mode)) mode = 'video';
+    // 切换栏位：立刻打断上一栏所有进行中的搜索/加载，过期回调一律丢弃
+    const hadVideoSearch = !!searchCtrl && state.mode === 'video';
+    abortNavTasks();
+    if (hadVideoSearch) {
+      searchCtrl = null;
+      searchSeq++;
+      clearTimeout(searchSlowTimer);
+      if (state.wd) state.pendingVideoWd = state.wd;
+    }
     state.mode = mode;
     localStorage.setItem('vh-mode', mode);
     $$('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
     const show = (id, on) => { const el = $('#' + id); if (el) el.hidden = !on; };
     show('musicPage', mode === 'music');
-    // 先生规则：底部横贯播放器只在「音乐/下载库」栏位出现；其它栏位交给左下角 mini-dock（显示与否由 updatePlayerFloat 决定）
-    const bottomBarModes = ['music', 'library'];
-    show('musicPlayer', bottomBarModes.includes(mode));
+    // 播放条显隐统一由 updatePlayerFloat 决定：没放歌不显示，杜绝空播放栏占位
     updatePlayerFloat();
     show('rankPage', mode === 'rank');
     show('discoverPage', mode === 'discover');
@@ -5705,6 +5979,8 @@
         $('#empty').hidden = !!state.items.length;
         if (!state.items.length) { $('#emptyTitle').textContent = `没有找到「${state.wd}」`; $('#emptyDesc').textContent = '换个关键词试试，或者切换片源。'; }
       } else { $('#hero').hidden = false; $('#results').hidden = true; $('#empty').hidden = true; }
+      // 之前因切页中断的影视搜索：回到影视页自动重搜，不要求先生再点一次
+      if (state.pendingVideoWd) { const pending = state.pendingVideoWd; state.pendingVideoWd = ''; doSearch(pending); }
     } else if (mode === 'music') {
       $('#searchInput').placeholder = '搜索歌曲、歌手、专辑…';
       $('#searchInput').value = state.music.wd || '';
@@ -5773,7 +6049,8 @@
 
   /* ---------------- 收藏夹 ---------------- */
   async function loadFavorites() {
-    try { const r = await api('/api/favorites'); state.favorites = r.items || []; } catch { state.favorites = []; }
+    try { const r = await navApi('/api/favorites'); state.favorites = r.items || []; }
+    catch (e) { if (isNavStale(e)) return state.favorites; state.favorites = []; }
     return state.favorites;
   }
   function videoFavKey(item) { return String(item.sourceId || (item.sources && item.sources[0] && item.sources[0].sourceId) || '') + ':' + String(item.vodId || item.id || ''); }
@@ -5812,7 +6089,8 @@
 
   /* ---------------- 观看历史 ---------------- */
   async function loadHistory() {
-    try { const r = await api('/api/history'); state.history = r.items || []; } catch { state.history = []; }
+    try { const r = await navApi('/api/history'); state.history = r.items || []; }
+    catch (e) { if (isNavStale(e)) return state.history; state.history = []; }
     return state.history;
   }
   async function recordWatch(item, detail, epIdx, epName, progress, duration) {
@@ -5855,10 +6133,10 @@
   /* ---------------- 下载专栏（软件内直接播放已下载文件） ---------------- */
   async function loadLibrary() {
     try {
-      const r = await api('/api/library/files');
+      const r = await navApi('/api/library/files');
       state.library.dir = r.dir || '';
       state.library.files = r.files || [];
-    } catch (e) { toast('读取下载目录失败：' + e.message); state.library.files = []; }
+    } catch (e) { if (isNavStale(e)) return state.library.files; toast('读取下载目录失败：' + e.message); state.library.files = []; }
     return state.library.files;
   }
   function fmtSize(n) { n = Number(n) || 0; if (n < 1024) return n + ' B'; if (n < 1048576) return (n / 1024).toFixed(1) + ' KB'; if (n < 1073741824) return (n / 1048576).toFixed(1) + ' MB'; return (n / 1073741824).toFixed(2) + ' GB'; }
@@ -5909,6 +6187,7 @@
       $('#mpSub').textContent = `${track.singer}${track.album ? ' · ' + track.album : ''}`;
       $('#mpQuality').textContent = 'LOCAL';
       syncMiniDock(track);
+      updatePlayerFloat();
       const cov = $('#mpCover');
       if (cov) cov.innerHTML = track.pic ? `<img src="${esc(track.pic)}" alt="">` : '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M9 18V6l10-2v12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7" cy="18" r="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17" cy="16" r="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
       updateDiscInfo(track);
@@ -5940,7 +6219,7 @@
   /* ---------------- 发现：分类筛选 + AI 智能找片 ---------------- */
   async function loadDiscoverMeta() {
     if (state.discover.meta) return state.discover.meta;
-    const r = await api('/api/discover/meta');
+    const r = await navApi('/api/discover/meta');
     state.discover.meta = r;
     return r;
   }
@@ -5961,13 +6240,14 @@
     });
   }
   async function openDiscover(resetAi) {
-    try { await loadDiscoverMeta(); } catch (e) { toast('筛选条件加载失败：' + e.message); return; }
+    try { await loadDiscoverMeta(); } catch (e) { if (isNavStale(e)) return; toast('筛选条件加载失败：' + e.message); return; }
     if (state.discover.aiMode && !resetAi) { /* keep ai results */ }
     else { state.discover.aiMode = false; renderFilterRows(); await loadDiscover(true); }
   }
   async function loadDiscover(reset) {
     const d = state.discover;
     if (d.loading) return;
+    const gen = navSeq;
     d.loading = true;
     if (reset) { d.page = 1; d.items = []; }
     const info = $('#discoverInfo'); if (info) info.textContent = '正在加载片库…';
@@ -5979,18 +6259,22 @@
     if (fl.area && fl.area !== '全部') q.set('area', fl.area);
     if (fl.year && fl.year !== '全部') q.set('year', fl.year);
     try {
-      const r = await api('/api/discover?' + q.toString());
+      const r = await navApi('/api/discover?' + q.toString());
       d.items = reset ? (r.items || []) : d.items.concat(r.items || []);
       d.hasMore = !!r.hasMore;
       d.aiMode = false;
       renderDiscover();
       if (info) info.textContent = `共找到 ${d.items.length} 部${d.hasMore ? '（还有更多）' : ''} · 筛选生效`;
     } catch (e) {
+      if (isNavStale(e) || gen !== navSeq) return;
       d.items = []; renderDiscover();
       if (info) { info.innerHTML = ''; }
       const grid2 = $('#discoverGrid');
-      if (grid2) grid2.innerHTML = `<div class="lx-empty" style="grid-column:1/-1">分类数据加载失败：${esc(e.message)}<br>可尝试切换筛选条件或检查网络/代理设置。</div>`;
-    } finally { d.loading = false; }
+      if (grid2) {
+        const msg = String(e.message || '未知错误').replace(/^分类数据加载失败[：:]\s*/, '');
+        grid2.innerHTML = `<div class="lx-empty" style="grid-column:1/-1">分类数据加载失败：${esc(msg)}<br><span style="opacity:.7">可切换片源或稍后重试</span></div>`;
+      }
+    } finally { if (gen === navSeq) d.loading = false; }
   }
   function renderDiscover() {
     const d = state.discover;
@@ -6004,6 +6288,7 @@
   async function runAiSearch(prompt) {
     prompt = String(prompt || '').trim();
     if (!prompt) { toast('先说说你想看什么'); return; }
+    const gen = navSeq;
     const d = state.discover;
     const btn = $('#aiSearchBtn'), ans = $('#aiAnswer'), info = $('#discoverInfo'), grid = $('#discoverGrid'), more = $('#discoverMoreBtn');
     if (btn) { btn.disabled = true; btn.textContent = '思考中…'; }
@@ -6011,17 +6296,18 @@
     if (grid) grid.innerHTML = Array.from({ length: 8 }).map(() => `<div class="card sk-card"><div class="poster"></div><div class="sk-line"></div><div class="sk-line short"></div></div>`).join('');
     if (more) more.hidden = true;
     try {
-      const r = await api('/api/ai/search', { method: 'POST', body: { q: prompt } });
+      const r = await navApi('/api/ai/search', { method: 'POST', body: { q: prompt } });
       d.items = r.items || [];
       d.aiMode = true; d.hasMore = false;
       if (ans) { ans.hidden = false; ans.textContent = r.answer || (d.items.length ? '根据你的描述，为你找到以下影片：' : '暂时没有找到合适的影片，换个说法试试。'); }
       renderDiscover();
       if (info) info.textContent = d.items.length ? `AI 智能找片 · 为你推荐 ${d.items.length} 部` : 'AI 智能找片 · 没有匹配到结果';
     } catch (e) {
+      if (isNavStale(e) || gen !== navSeq) return;
       if (ans) { ans.hidden = false; ans.textContent = 'AI 找片失败：' + e.message; }
       if (grid) grid.innerHTML = '';
       if (info) info.textContent = 'AI 找片失败';
-    } finally { if (btn) { btn.disabled = false; btn.textContent = 'AI 找片'; } }
+    } finally { if (gen === navSeq && btn) { btn.disabled = false; btn.textContent = 'AI 找片'; } }
   }
 
   /* ---------------- 直播 & 电台 ---------------- */
@@ -6037,6 +6323,7 @@
     state.live.current = null;
   }
   async function loadLiveTab(tab) {
+    const gen = navSeq;
     state.live.tab = tab;
     $$('#liveTabs .platform-btn').forEach(b => b.classList.toggle('active', b.dataset.livetab === tab));
     const wrap = $('#radioSearchWrap'); if (wrap) wrap.hidden = tab !== 'radio';
@@ -6044,13 +6331,14 @@
     grid.innerHTML = '<div class="lx-empty" style="grid-column:1/-1">正在加载…</div>';
     try {
       if (tab === 'cctv') {
-        if (!state.live.channels.length) { const r = await api('/api/live/cctv'); state.live.channels = r.channels || []; }
+        if (!state.live.channels.length) { const r = await navApi('/api/live/cctv'); state.live.channels = r.channels || []; }
         renderLiveGrid();
       } else {
-        if (!state.live.stations.length) { const r = await api('/api/live/radio'); state.live.stations = r.stations || []; }
+        if (!state.live.stations.length) { const r = await navApi('/api/live/radio'); state.live.stations = r.stations || []; }
         renderLiveGrid();
       }
     } catch (e) {
+      if (isNavStale(e) || gen !== navSeq) return;
       grid.innerHTML = `<div class="lx-empty" style="grid-column:1/-1">加载失败：${esc(e.message)}</div>`;
     }
   }
@@ -6245,8 +6533,8 @@
     Object.assign(sr, { active: true, canvas, gl, prog, tex, video });
     video.style.opacity = '0';
     const btn = $('#biliSr'); if (btn) btn.classList.remove('off');
-    const draw = () => {
-      if (!sr.active) return;
+    const draw = sr.draw = () => {
+      if (!sr.active || document.hidden) return;
       if (video.readyState >= 2 && video.videoWidth) {
         const vw = video.videoWidth, vh = video.videoHeight;
         const maxW = Math.min(2560, Math.round(vw * 2));
@@ -6292,17 +6580,17 @@
     });
   }
 
-  // ===== 首次启动免责声明：不签不让用，签后永久记录不再弹 =====
+  // ===== 免责声明：每次启动均需阅读并确认（不永久免弹），后端累计确认次数 =====
+  let agreementAccepted = false;
   async function checkAgreement() {
-    let signed = false;
-    try { const r = await api('/api/agreement'); signed = !!r.signed; } catch {}
-    if (signed) { try { localStorage.setItem('mx-agreement-v1', '1'); } catch {} return true; }
+    if (agreementAccepted) return true;
+    try { await api('/api/agreement'); } catch {}
     const modal = $('#agreementModal'); if (!modal) return true;
     modal.hidden = false;
     document.body.style.overflow = 'hidden';
     const cb = $('#agreeCheckbox'), btn = $('#agreeConfirmBtn');
     if (cb) cb.checked = false;
-    if (btn) btn.disabled = true;
+    if (btn) { btn.disabled = true; btn.textContent = '我已阅读并同意，继续使用'; }
     const syncAgreeBtn = () => { if (btn && cb) btn.disabled = !cb.checked; };
     cb?.addEventListener('change', syncAgreeBtn);
     cb?.addEventListener('input', syncAgreeBtn);
@@ -6312,7 +6600,7 @@
       btn.disabled = true; btn.textContent = '正在确认…';
       try {
         await api('/api/agreement', { method: 'POST', body: {} });
-        try { localStorage.setItem('mx-agreement-v1', '1'); } catch {}
+        agreementAccepted = true;
         modal.hidden = true;
         document.body.style.overflow = '';
         toast('已确认免责声明，欢迎使用幕星 MX');
@@ -6347,6 +6635,10 @@
       const s = (d && d.settings) || {};
       // 进入软件自动加载自定义头像（先生要求）：不再等打开设置页才渲染
       state.profile = s.profile || { name: '', avatar: '' };
+      // 手机端头像本地兜底：后端未持久化时仍保留用户选的头像
+      if (!state.profile.avatar) {
+        try { state.profile.avatar = localStorage.getItem('mx-profile-avatar') || ''; } catch {}
+      }
       renderProfile();
       const sg = s.slogans; if (Array.isArray(sg) && sg.length) applySlogans(sg);
     }).catch(() => {});
@@ -6377,23 +6669,44 @@
     }).catch(() => { $('#footStatus').textContent = '无法连接服务'; });
     state.pollTimer = setInterval(() => {
       if (document.visibilityState === 'visible' && state.tasks.some(t => t.status === 'downloading' || t.status === 'queued')) fetchTasks();
-    }, 1500);
+    }, IS_MOBILE ? 3000 : 1500);
     loadRankSources();
     setInterval(() => {
       if (state.mode === 'rank' && document.visibilityState === 'visible') loadRank(false);
     }, 5 * 60 * 1000);
-    // 听歌 / 观影时间精准计时：250ms 单调时钟 + 音频/视频进度双校验
-    setInterval(() => { ltTick(); vtTick(); }, 250);
-    // 设置页「账户与档案」打开时每 5 秒实时刷新听歌/观影时间与等级（先生反馈「在听但不更新」）
+    // 听歌 / 观影计时：1s 单调时钟 + 音频/视频进度双校验；空闲/后台不空转，省电降发热
+    setInterval(() => {
+      if (document.hidden) return;
+      const a = $('#musicAudio'), v = $('#video');
+      const playing = (a && !a.paused && state.music.playingTrack)
+        || (v && !v.paused && v.offsetParent !== null)
+        || ltState.pendingMs || vtState.pendingMs;
+      if (playing) { ltTick(); vtTick(); }
+    }, 1000);
+    // 设置页「账户与档案」打开时刷新听歌/观影时间与等级
     setInterval(() => {
       if ($('#settingsModal')?.classList.contains('open') && document.visibilityState === 'visible') {
         loadListenTime().then(d => loadLevels(d)).catch(() => {});
       }
-    }, 5000);
+    }, IS_MOBILE ? 10000 : 5000);
+    // 手机端多端同步提示：手机作为客户端连接电脑端局域网地址
+    if (IS_MOBILE) {
+      const hint = $('.sync-hint');
+      if (hint) hint.textContent = '手机端：在下方「配对地址」填写电脑端局域网地址（如 http://192.168.1.8:8787），并填入电脑端邀请码，即可同步收藏、歌单、历史与设置。';
+    }
     // 多端同步：启动即把本机 localStorage 镜像到服务端，并定时刷新
     uploadClientState();
-    setInterval(uploadClientState, 5 * 60 * 1000);
-    document.addEventListener('visibilitychange', () => { ltFlush(true); vtFlush(true); });
+    setInterval(uploadClientState, IS_MOBILE ? 15 * 60 * 1000 : 5 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => {
+      ltFlush(true); vtFlush(true);
+      // 回到前台：恢复被后台停掉的动画循环（播放态不变，功能不缺失）
+      if (!document.hidden) {
+        if (state.music.karaokeOn && !karaokeRaf) startKaraoke();
+        if (dm.active && !dm.raf) dm.raf = requestAnimationFrame(dmLoop);
+        if (sr.active && !sr.raf) sr.raf = requestAnimationFrame(sr.draw);
+        if (!visualRaf) ensureBottomVisual();
+      }
+    });
     $('#musicAudio')?.addEventListener('pause', () => ltFlush(true));
     $('#musicAudio')?.addEventListener('ended', () => ltFlush(true));
     $('#video')?.addEventListener('pause', () => vtFlush(true));
@@ -6478,5 +6791,72 @@
     document.documentElement.classList.toggle('page-hidden', document.visibilityState !== 'visible');
   });
 
+  // 手机端替换原生丑陋的颜色弹窗为自定义精致调色板
+  if (IS_MOBILE) {
+    const PALETTE = ['#ff6a3d','#ffb347','#ff5c7c','#f43f5e','#a855f7','#7c5cff',
+      '#3b82f6','#2f8cff','#22d3ee','#10b981','#34d399','#eab308',
+      '#eef0f6','#94a3b8','#475569','#1e293b'];
+    let cpTarget = null;
+    const ensureColorBox = () => {
+      let box = $('#mxColorPicker');
+      if (box) return box;
+      box = document.createElement('div');
+      box.id = 'mxColorPicker';
+      box.style.cssText = 'position:fixed;inset:0;z-index:900;display:none;align-items:center;justify-content:center;background:rgba(2,3,6,.88);padding:16px';
+      box.innerHTML = '<div class="modal-box color-picker-box">'
+        + '<div class="ap-head"><b>选择颜色</b><button type="button" class="icon-btn ghost" data-close="cpick">×</button></div>'
+        + '<div class="cp-preview" id="cpPreview"></div>'
+        + '<div class="cp-grid" id="cpGrid"></div>'
+        + '<div class="cp-custom"><input id="cpHex" maxlength="7" placeholder="#ff6a3d" spellcheck="false">'
+        + '<button type="button" class="mini-btn ghost" id="cpReset">恢复默认</button>'
+        + '<button type="button" class="mini-btn primary" id="cpOk">确定</button></div>'
+        + '</div>';
+      document.body.appendChild(box);
+      const grid = $('#cpGrid');
+      grid.innerHTML = PALETTE.map(c => `<button type="button" class="cp-swatch" data-c="${c}" style="background:${c}" title="${c}"></button>`).join('');
+      const setVal = (c) => {
+        const hex = /^#[0-9a-fA-F]{6}$/.test(c) ? c : null;
+        const pv = $('#cpPreview'); if (pv) pv.style.background = hex || 'var(--panel-3)';
+        const hx = $('#cpHex'); if (hx) hx.value = hex || '';
+        grid.querySelectorAll('.cp-swatch').forEach(s => s.classList.toggle('on', s.dataset.c.toLowerCase() === (hex || '').toLowerCase()));
+        return hex;
+      };
+      box.__setVal = setVal;
+      grid.addEventListener('click', e => {
+        const b = e.target.closest('[data-c]'); if (b) setVal(b.dataset.c);
+      });
+      $('#cpHex')?.addEventListener('input', e => setVal(e.target.value.trim()));
+      $('#cpOk')?.addEventListener('click', () => {
+        const c = setVal($('#cpHex')?.value || '');
+        if (c && cpTarget) {
+          cpTarget.value = c;
+          cpTarget.dispatchEvent(new Event('input', { bubbles: true }));
+          cpTarget.dispatchEvent(new Event('change', { bubbles: true }));
+          toast('颜色已应用');
+        }
+        box.style.display = 'none';
+      });
+      $('#cpReset')?.addEventListener('click', () => {
+        setVal('');
+        if (cpTarget) {
+          cpTarget.value = cpTarget.defaultValue || '#ff6a3d';
+          cpTarget.dispatchEvent(new Event('input', { bubbles: true }));
+          cpTarget.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        box.style.display = 'none';
+      });
+      box.addEventListener('click', e => { if (e.target === box || e.target.closest('[data-close="cpick"]')) box.style.display = 'none'; });
+      return box;
+    };
+    document.addEventListener('click', e => {
+      const inp = e.target.closest('input[type="color"]');
+      if (!inp) return;
+      e.preventDefault(); e.stopPropagation();
+      cpTarget = inp;
+      const box = ensureColorBox();
+      box.__setVal(inp.value || '#ff6a3d');
+      box.style.display = 'flex';
+    }, true);
+  }
   document.addEventListener('DOMContentLoaded', init);
 })();

@@ -6,6 +6,11 @@
  * ============================================================ */
 (function () {
   'use strict';
+  const MOBILE = /MXShell|Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || window.innerWidth <= 820;
+  // 低配分级：HD630/HD5xx/UHD6xx/核显/软渲染/低线程/手机 → 自动降档，避免核显吃满与手机发热
+  const LOW_HINT = MOBILE || (navigator.hardwareConcurrency || 8) <= 4 || window.__MX_PERF_LITE === true;
+  let lowGpu = LOW_HINT;
+  let gpuName = '';
 
   // ---- GLSL 片元着色器（源自 MOSS Voice Design / RuiC-MusicDock，MIT）----
   const FRAG = `
@@ -147,14 +152,49 @@ void main(){
 
   const VS = 'attribute vec2 p; void main(){gl_Position=vec4(p,0.,1.);}';
 
+  // 低配简化着色器：透镜 2→1、噪声 2→1、去高频高光与颗粒、点阵更疏，片元成本约减半
+  const FRAG_LOW = FRAG
+    .replace('for(int i=0;i<2;i++){', 'for(int i=0;i<1;i++){')
+    .replace('float n=noise(p*2.+vec2(t*.42,-t*.29))*.69+noise(p*4.+vec2(-t*.31,t*.26))*.31;', 'float n=noise(p*2.+vec2(t*.42,-t*.29));')
+    .replace(/  col\+=.088\*gauss\(\(rr-\.712\)[^\r\n]*[\r\n]/, '')
+    .replace(/  col\+=.15\*gauss\(\(length\(p\+vec2\(\.49,\.23\)\)[^\r\n]*[\r\n]/, '')
+    .replace('float grain=hash(gl_FragCoord.xy+floor(t*18.)*.674)-.5;', 'float grain=0.;')
+    .replace('float pitch=mix(6.,10.,smoothstep(500.,1900.,plane.x));', 'float pitch=mix(9.,14.,smoothstep(500.,1900.,plane.x));')
+    .replace(/gl_FragColor=vec4\(col\+\.013\*grain[^\r\n]*\);/, 'gl_FragColor=vec4(col+.006*grain,1.);');
+
   const state = {
-    canvas: null, gl: null, program: null, texture: null,
+    canvas: null, gl: null, program: null, texture: null, quad: null,
     loc: {}, audio: null, orbEl: null,
     ctx: null, analyser: null, bins: null,
-    raf: 0, start: 0, t: 1.1, e: 0, low: 0,
-    artStart: null, geometry: null, active: false,
-    uploadCover: null
+    raf: 0, timer: 0, start: 0, lastFrame: 0, t: 1.1, e: 0, low: 0,
+    artStart: null, geometry: null, active: false, downgraded: false,
+    slowStreak: 0, prevFrame: 0, cssOn: false, uploadCover: null
   };
+
+  function buildProgram() {
+    const gl = state.gl;
+    const prog = gl.createProgram();
+    gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, VS));
+    try { gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, lowGpu ? FRAG_LOW : FRAG)); }
+    catch (e) { if (!lowGpu) throw e; gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, FRAG)); }
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    gl.useProgram(prog);
+    if (state.program) gl.deleteProgram(state.program);
+    state.program = prog;
+    state.loc = {};
+    ['res','focus','tick','energy','bass','artOpacity','artwork'].forEach(n => state.loc[n] = gl.getUniformLocation(prog, n));
+    if (!state.quad) state.quad = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, state.quad);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,3,-1,-1,3]), gl.STATIC_DRAW);
+    const pos = gl.getAttribLocation(prog, 'p');
+    gl.enableVertexAttribArray(pos); gl.vertexAttribPointer(pos, 2, gl.FLOAT, false, 0, 0);
+    if (state.texture) {
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, state.texture);
+      gl.uniform1i(state.loc.artwork, 0);
+    }
+    state.geometry = null;
+  }
 
   function compile(gl, type, code) {
     const sh = gl.createShader(type);
@@ -172,18 +212,15 @@ void main(){
     const gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, preserveDrawingBuffer: false });
     if (!gl) return false;
     state.gl = gl;
-    const prog = gl.createProgram();
-    gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, VS));
-    gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, FRAG));
-    gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-    gl.useProgram(prog); state.program = prog;
-    const loc = n => gl.getUniformLocation(prog, n);
-    ['res','focus','tick','energy','bass','artOpacity','artwork'].forEach(n => state.loc[n] = loc(n));
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,3,-1,-1,3]), gl.STATIC_DRAW);
-    const pos = gl.getAttribLocation(prog, 'p');
-    gl.enableVertexAttribArray(pos); gl.vertexAttribPointer(pos, 2, gl.FLOAT, false, 0, 0);
+    // 读真实 GPU 型号：HD630/HD5xx/UHD6xx/软渲染直接进低配档
+    try {
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      if (dbg) {
+        gpuName = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '');
+        if (/HD\s*(Graphics)?\s*[3456]\d{2}|UHD\s*6\d{2}|Iris|SwiftShader|Basic Render|llvmpipe|Mali|Adreno|PowerVR/i.test(gpuName)) lowGpu = true;
+      }
+    } catch {}
+    if (window.__MX_PERF_LITE) lowGpu = true;
     const tex = gl.createTexture(); state.texture = tex;
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -191,7 +228,7 @@ void main(){
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0,0,0,0]));
-    gl.uniform1i(state.loc.artwork, 0);
+    buildProgram();
 
     // 封面纹理：每首歌栅格化一次
     state.uploadCover = image => {
@@ -199,13 +236,16 @@ void main(){
       if (!image) { gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null); return false; }
       try {
         const size = Math.min(image.naturalWidth || 512, image.naturalHeight || 512);
+        const cap = lowGpu ? 512 : 1024;
         const surface = document.createElement('canvas');
-        surface.width = surface.height = Math.min(1024, 2 ** Math.ceil(Math.log2(size)));
+        surface.width = surface.height = Math.min(cap, 2 ** Math.ceil(Math.log2(size)));
         const pen = surface.getContext('2d');
         pen.drawImage(image, (image.naturalWidth-size)/2, (image.naturalHeight-size)/2, size, size, 0, 0, surface.width, surface.height);
         gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,surface);
-        gl.generateMipmap(gl.TEXTURE_2D);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        if (!lowGpu) {
+          gl.generateMipmap(gl.TEXTURE_2D);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        }
         state.artStart = performance.now();
         return true;
       } catch { return false; }
@@ -223,8 +263,11 @@ void main(){
     ro.observe(orb); ro.observe(canvas);
     window.addEventListener('resize', () => { state.geometry = null; schedule(); });
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) { cancelAnimationFrame(state.raf); state.raf = 0; }
-      else { state.geometry = null; schedule(); }
+      if (document.hidden) {
+        cancelAnimationFrame(state.raf); state.raf = 0;
+        clearTimeout(state.timer); state.timer = 0;
+        state.prevFrame = 0;
+      } else { state.geometry = null; schedule(); }
     });
     canvas.addEventListener('webglcontextlost', () => stop());
     return true;
@@ -235,7 +278,10 @@ void main(){
     const gl = state.gl, canvas = state.canvas;
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!h || !w) return null;
-    const scale = Math.min(devicePixelRatio || 1, 1.65, Math.sqrt(2500000/(w*h)));
+    // 低配/手机降分辨率控发热；高配保留原上限不降画质
+    const maxPixels = lowGpu ? (MOBILE ? 550000 : 1000000) : (MOBILE ? 900000 : 2500000);
+    const maxDpr = lowGpu ? (MOBILE ? 0.85 : 1.0) : (MOBILE ? 1.0 : 1.65);
+    const scale = Math.min(devicePixelRatio || 1, maxDpr, Math.sqrt(maxPixels/(w*h)));
     const width = Math.round(w*scale), height = Math.round(h*scale);
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width; canvas.height = height; gl.viewport(0,0,width,height);
@@ -253,21 +299,43 @@ void main(){
     return { x: cx, y: cy, radius };
   }
 
-  function schedule() {
-    if (!state.raf && !document.hidden && !state.active) return; // 未激活不渲染
-    if (!state.raf && document.hidden) return;
-    if (!state.raf) state.raf = requestAnimationFrame(frame);
+  function schedule(delay) {
+    if (!state.active || document.hidden) return; // 未激活/后台不渲染
+    if (state.raf || state.timer) return;
+    if (delay > 0) {
+      state.timer = setTimeout(() => { state.timer = 0; schedule(); }, delay);
+      return;
+    }
+    state.raf = requestAnimationFrame(frame);
   }
 
   function frame(now) {
-    state.raf = 0;
+    state.raf = 0; state.frames = (state.frames || 0) + 1;
     const gl = state.gl, audio = state.audio, motion = state.motion;
     if (!state.active || document.hidden || gl.isContextLost()) return;
+    // 高配全速跟随刷新率；低配/手机按设备限帧，无音频播放时进一步降到约 12fps 省电
+    const playing = !!(audio && !audio.paused);
+    const minGap = lowGpu ? (MOBILE ? (playing ? 50 : 83) : (playing ? 33 : 83)) : (MOBILE ? 42 : 0);
+    if (minGap) {
+      const gap = state.lastFrame ? now - state.lastFrame : minGap;
+      // 留 2ms 容差，避免 setTimeout→rAF 相位误差让帧一直卡在边界不绘制
+      if (gap < minGap - 2) { schedule(Math.max(8, minGap - gap + 4)); return; }
+    } else if (!state.downgraded && state.lastFrame) {
+      // 自适应保护：高配机若连续 15 帧低于 30fps（HD630 等核显），自动切简化着色器
+      const gap = now - state.lastFrame;
+      if (gap > 0 && gap < 400) {
+        state.slowStreak = gap > 34 ? state.slowStreak + 1 : Math.max(0, state.slowStreak - 1);
+        if (state.slowStreak >= 15) {
+          state.downgraded = true; lowGpu = true;
+          try { buildProgram(); } catch {}
+        }
+      }
+    }
+    state.lastFrame = now;
     const dt = now - state.start;
     if (!motion.matches || state.e > .01) schedule();
-    // 不锁 30/60FPS：跟随显示器刷新率自适应高刷（requestAnimationFrame 全速）
     state.start = now;
-    resizeCanvas(); // 启动即铺满全屏，气泡/点阵/光斑才不会因默认 300×150 而看不见
+    resizeCanvas(); state.resizes = (state.resizes || 0) + 1; // 启动即铺满全屏，气泡/点阵/光斑才不会因默认 300×150 而看不见
     // 时间与音频律动推进：orb 与 ambient 共用，保证回到搜索页后点阵/光斑/气泡照常流动（先生 20:36 BUG）
     if (!motion.matches) {
       state.t += Math.min(dt,100) * (audio && !audio.paused ? .00092 : .00032);
@@ -291,7 +359,7 @@ void main(){
       gl.uniform1f(state.loc.energy, state.e);
       gl.uniform1f(state.loc.bass, state.low);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      document.documentElement.classList.add('mx-webgl');
+      if (!state.cssOn) { document.documentElement.classList.add('mx-webgl'); state.cssOn = true; }
       return;
     }
     state.geometry ||= measure();
@@ -303,7 +371,7 @@ void main(){
     gl.uniform1f(state.loc.energy, state.e);
     gl.uniform1f(state.loc.bass, state.low);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    document.documentElement.classList.add('mx-webgl');
+    if (!state.cssOn) { document.documentElement.classList.add('mx-webgl'); state.cssOn = true; }
   }
 
   function start(mode, full) {
@@ -318,7 +386,10 @@ void main(){
   function stop() {
     state.active = false;
     cancelAnimationFrame(state.raf); state.raf = 0;
+    clearTimeout(state.timer); state.timer = 0;
+    state.lastFrame = 0; state.prevFrame = 0;
     const cv = state.canvas; if (cv) { cv.width = cv.height = 1; }
+    state.cssOn = false;
     document.documentElement.classList.remove('mx-webgl', 'mx-webgl-on');
   }
 
@@ -328,6 +399,8 @@ void main(){
     setAnalyser(a) { state.analyser = a || null; }, // 复用主程序的 visualAnalyser
     setCover(img) { if (state.uploadCover) state.uploadCover(img); },
     refresh() { state.geometry = null; if (!state.raf && state.active) schedule(); },
-    isActive() { return state.active; }
+    isActive() { return state.active; },
+    quality() { return { low: lowGpu, mobile: MOBILE, downgraded: state.downgraded, gpu: gpuName,
+      active: state.active, frames: state.frames || 0, resizes: state.resizes || 0 }; }
   };
 })();
