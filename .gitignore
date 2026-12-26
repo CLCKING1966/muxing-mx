@@ -28,6 +28,11 @@ Thumbs.db
 # 构建产物
 dist/
 build/
+
+# 本地临时与运行时生成
+__pycache__/
+*.bak_r*
+config/agreement.json
 dist-electron/
 *.fpk.bak
 

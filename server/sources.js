@@ -430,9 +430,11 @@ async function aggregateSearch(wd, sourceIds) {
   if (cached && Date.now() - cached.t < 10 * 60 * 1000) { const r = JSON.parse(JSON.stringify(cached.v)); r.cached = true; return r; }
   const all = store.loadSources().filter(s => s.enabled !== false);
   const explicit = !!(sourceIds && sourceIds.length);
+  const normalTargets = all.filter(s => s.type !== 'dongpian');
   const targets = explicit
     ? all.filter(s => sourceIds.includes(s.id))
-    : all.filter(s => s.type !== 'dongpian');   // 全源搜索跳过 AI 找片源（慢且已有独立入口），避免拖慢全局
+    : (normalTargets.length ? normalTargets : all.filter(s => s.type === 'dongpian'));
+    // 仅启用懂片帝时不能再把它跳过，否则全源搜索必为空（跨端遗留 BUG：AI 搜片能搜到但普通搜索搜不到）
 
   const stats = [];
   // PanSou 与主搜索并行发起：此前串行等待最多再拖 6.5 秒，是「搜索要点两次」的主要卡点之一

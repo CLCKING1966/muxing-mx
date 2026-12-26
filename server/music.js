@@ -16,7 +16,7 @@ const http = require('http');
 let DIRECT_AGENT = null;
 try { const u = require('./undici-safe')(); if (u) DIRECT_AGENT = new u.Agent(); } catch {}
 function directFetchOpts() { return DIRECT_AGENT ? { dispatcher: DIRECT_AGENT } : {}; }
-function localJson(url, timeoutMs = 12000) {
+function localJson(url, timeoutMs = 2800) {
   return new Promise((resolve, reject) => {
     const req = http.get(url, { headers: { 'User-Agent': UA } }, res => {
       let buf = '';
@@ -192,7 +192,7 @@ class MusicScript {
           } else body = opts.body;
         }
         // 脚本内部超时（常为 3~8 秒）偏紧，这里放宽到至少 18 秒，避免中转服务器波动时误判失败
-        const timeout = Math.min(60000, Math.max(18000, Number(opts.timeout) || 15000));
+        const timeout = Math.min(3500, Math.max(1800, Number(opts.timeout) || 2800));
         // 星海 API 沿全局网络出口（本机环境代理才是可用出口，直连反而失败）
         const res = await fetch(url, { method, headers, body, redirect: 'follow', signal: AbortSignal.timeout(timeout) });
         const text = await res.text();
@@ -204,7 +204,7 @@ class MusicScript {
     })();
   }
 
-  async call(action, source, info, timeoutMs = 25000) {
+  async call(action, source, info, timeoutMs = 3200) {
     if (!this.handlers.request) throw new Error('脚本未就绪（没有 request 处理器）');
     let timer;
     try {
@@ -225,36 +225,28 @@ class MusicScript {
 }
 
 /* ---------------- 管理 + 对外接口 ---------------- */
-const searchCache = new Map();
-const urlCache = new Map();
-// 内置酷我直链解析（不依赖外部音乐源脚本，作为最终兜底）
-async function kwDirectUrl(songmid, quality) {
-  const rid = String(songmid || '').replace(/^MUSIC_/i, '').trim();
-  if (!rid) throw new Error('缺少歌曲 ID');
-  const q = String(quality || '320k').toLowerCase();
-  const brs = q === 'flac' ? ['2000kflac', '320kmp3', '128kmp3'] : (q === '128k' ? ['128kmp3'] : ['320kmp3', '128kmp3']);
-  const headers = { 'User-Agent': UA, 'Referer': 'https://www.kuwo.cn/' };
-  for (const br of brs) {
-    try {
-      const r = await fetch(`https://mobi.kuwo.cn/mobi.s?f=web&source=jiakong&type=convert_url_with_sign&br=${br}&rid=${rid}&network=WIFI`, { headers, signal: AbortSignal.timeout(8000) });
-      if (!r.ok) continue;
-      const j = parseLooseJson(await r.text());
-      const u = j && j.data && j.data.url;
-      if (u && /^https?:\/\//i.test(u)) {
-        return { url: String(u).trim(), quality: br.includes('flac') ? 'flac' : (br.includes('320') ? '320k' : '128k') };
-      }
-    } catch {}
-  }
-  try {
-    const r = await fetch(`https://antiserver.kuwo.cn/anti.s?type=convert_url&format=mp3&response=url&rid=MUSIC_${rid}`, { headers, signal: AbortSignal.timeout(8000) });
-    if (r.ok) {
-      const u = (await r.text()).trim();
-      if (/^https?:\/\//i.test(u)) return { url: u, quality: '128k' };
-    }
-  } catch {}
-  throw new Error('直链解析失败');
+
+// 秒加载收集器：首个源成功即给 250ms 合并窗口，硬上限 2800ms（对齐电脑端 perf.searchTimeoutMs），
+// 绝不让一个慢源/卡源拖死整次搜索
+function fastCollect(promises, maxMs = 2800, mergeMs = 250) {
+  return new Promise(resolve => {
+    const out = new Array(promises.length);
+    let left = promises.length, done = false, mergeTimer = null;
+    const finish = () => { if (done) return; done = true; if (mergeTimer) clearTimeout(mergeTimer); resolve(out); };
+    const hardTimer = setTimeout(finish, maxMs);
+    promises.forEach((p, i) => Promise.resolve(p).then(
+      v => { out[i] = { status: 'fulfilled', value: v }; },
+      e => { out[i] = { status: 'rejected', reason: e }; }
+    ).finally(() => {
+      left--;
+      if (left === 0) { clearTimeout(hardTimer); finish(); return; }
+      if (!mergeTimer && out.some(x => x && x.status === 'fulfilled')) mergeTimer = setTimeout(finish, mergeMs);
+    }));
+  });
 }
 
+const searchCache = new Map();
+const urlCache = new Map();
 const repo = {
   scripts: [],
   initialized: false,
@@ -312,7 +304,7 @@ const repo = {
       if (/^<(!doctype|html|\?xml)/i.test(s)) return false;
       return /@name|globalThis\.lx|lx\.EVENT_NAMES|EVENT_NAMES/.test(s);
     };
-    const r = await fetch(updateUrl, { headers: UA_H, redirect: 'follow', signal: AbortSignal.timeout(25000) });
+    const r = await fetch(updateUrl, { headers: UA_H, redirect: 'follow', signal: AbortSignal.timeout(3500) });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const text = await r.text();
     if (looksJs(text)) return { code: text, from: updateUrl };
@@ -347,7 +339,7 @@ const repo = {
     if (!scored.length) throw new Error('没能从下载页识别出对应脚本');
     for (const cand of scored.slice(0, 4)) {
       try {
-        const r2 = await fetch(cand.u, { headers: UA_H, redirect: 'follow', signal: AbortSignal.timeout(25000) });
+        const r2 = await fetch(cand.u, { headers: UA_H, redirect: 'follow', signal: AbortSignal.timeout(3500) });
         if (!r2.ok) continue;
         const code = await r2.text();
         if (looksJs(code)) return { code, from: cand.u };
@@ -458,75 +450,44 @@ const repo = {
     if (hit && Date.now() - hit.t < 8 * 60 * 1000) return { ...hit.v, cached: true };
     const candidates = this.scripts.filter(s => s.ready && s.sources[source]);
     const errors = [];
-    for (const sc of candidates) {
+    // 秒加载：所有支持该平台的源并发竞速，首个有效直链立即返回，硬上限 3.2 秒。
+    // 已彻底移除内置酷我直连，全部走随包 LX 源脚本。
+    const tryOne = (sc) => (async () => {
       const qs = (sc.sources[source].qualitys || []);
       let useQ = quality;
       if (qs.length && !qs.includes(useQ)) {
         useQ = ['320k', '128k', 'flac', 'hires'].find(q => qs.includes(q)) || qs[0];
       }
-      try {
-        let url = null, lastErr = null;
-        for (let attempt = 0; attempt < 2; attempt++) {
-          try { url = await sc.call('musicUrl', source, { type: useQ, musicInfo }); lastErr = null; break; }
-          catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 350)); }
-        }
-        if (lastErr) throw lastErr;
-        // 兼容两种返回：纯 URL 字符串，或 {url, quality, fallback} 对象（星海官方 API 分支）
-        const gotUrl = (url && typeof url === 'object') ? url.url : url;
-        if (typeof gotUrl === 'string' && /^https?:\/\//i.test(gotUrl)) {
-          const viaXinghai = !!(url && typeof url === 'object' && url.viaXinghai);
-          const res = {
-            url: gotUrl.trim(),
-            quality: (url && typeof url === 'object' && url.quality) ? url.quality : useQ,
-            script: sc.title, source,
-            ...(viaXinghai ? { viaXinghai: true, directPlay: true } : {})
-          };
-          // 星海直链带时效签名，不进缓存（文档规范：不要长期缓存 url）
-          if (!viaXinghai) {
-            urlCache.set(ck, { t: Date.now(), v: res });
-            if (urlCache.size > 300) { const first = urlCache.keys().next().value; urlCache.delete(first); }
-          }
-          return res;
-        }
-        errors.push(`${sc.title}: 未返回有效地址`);
-      } catch (e) {
-        errors.push(`${sc.title}: ${(e && e.message) || e}`);
-      }
-    }
-    if (source === 'kw') {
-      try {
-        const d = await kwDirectUrl(musicInfo.songmid, quality);
-        const res = { ...d, script: '酷我直连', source };
-        urlCache.set(ck, { t: Date.now(), v: res });
-        if (urlCache.size > 300) { const first = urlCache.keys().next().value; urlCache.delete(first); }
-        return res;
-      } catch (e) {
-        errors.push('酷我直连: ' + ((e && e.message) || e));
-      }
-    }
-    if (source === 'wy' && musicInfo.name) {
-      // 网易云 VIP / 版权歌曲脚本解析失败时：到酷我找同名同歌手歌曲兜底播放
-      try {
-        const norm = (x) => String(x || '').toLowerCase().replace(/\s+/g, '');
-        const wantName = norm(musicInfo.name);
-        const wantSinger = norm(musicInfo.singer);
-        const sr = await searchKw(String(musicInfo.name) + ' ' + String(musicInfo.singer || ''), 1, 10);
-        const cands = (sr.list || []).filter(x => norm(x.name) === wantName);
-        const pick = cands.find(x => norm(x.singer).includes(wantSinger.slice(0, 4)) || wantSinger.includes(norm(x.singer).slice(0, 4))) || cands[0];
-        if (pick) {
-          const d = await kwDirectUrl(pick.songmid, quality);
-          const res = { ...d, script: '酷我直连(网易云跨平台兜底)', source: 'kw', fallbackFrom: 'wy', matched: pick.name + ' - ' + pick.singer };
+      const url = await sc.call('musicUrl', source, { type: useQ, musicInfo });
+      const gotUrl = (url && typeof url === 'object') ? url.url : url;
+      if (typeof gotUrl !== 'string' || !/^https?:\/\//i.test(gotUrl)) throw new Error(`${sc.title}: 未返回有效地址`);
+      const viaXinghai = !!(url && typeof url === 'object' && url.viaXinghai);
+      return {
+        url: gotUrl.trim(),
+        quality: (url && typeof url === 'object' && url.quality) ? url.quality : useQ,
+        script: sc.title, source,
+        ...(viaXinghai ? { viaXinghai: true, directPlay: true } : {})
+      };
+    })();
+    const settled = await Promise.race([
+      Promise.allSettled(candidates.map(tryOne)),
+      new Promise(resolve => setTimeout(() => resolve([]), 3200))
+    ]);
+    for (let i = 0; i < settled.length; i++) {
+      const r = settled[i];
+      if (r.status === 'fulfilled') {
+        const res = r.value;
+        if (!res.viaXinghai) {
           urlCache.set(ck, { t: Date.now(), v: res });
           if (urlCache.size > 300) { const first = urlCache.keys().next().value; urlCache.delete(first); }
-          return res;
         }
-        errors.push('网易云跨平台兜底：酷我未找到同曲');
-      } catch (e) {
-        errors.push('网易云跨平台兜底：' + ((e && e.message) || e));
+        return res;
       }
+      errors.push(`${candidates[i].title}: ${(r.reason && r.reason.message) || r.reason}`);
     }
     throw new Error(errors.join('；') || '所有音乐源都未能获取播放地址');
   }
+
 };
 
 /* ---------------- 搜索：酷我公开接口 ---------------- */
@@ -589,7 +550,7 @@ async function searchKw(wd, page = 1, limit = 30) {
   // 与 LX Music 同源的搜索参数：返回专辑、真实时长、封面与正式曲目排序
   const url = `https://search.kuwo.cn/r.s?client=kt&all=${encodeURIComponent(wd)}&pn=${pn * size}&rn=${size}&uid=0&ver=kwplayer_ar_9.2.2.1&vipver=1&show_copyright_off=1&newver=1&ft=music&cluster=0&strategy=2012&encoding=utf8&rformat=json&vermerge=1&mobi=1`;
   const headers = { 'User-Agent': UA, 'Referer': 'https://www.kuwo.cn/' };
-  const res = await fetch(url, { headers, signal: AbortSignal.timeout(10000) });
+  const res = await fetch(url, { headers, signal: AbortSignal.timeout(2800) });
   if (!res.ok) throw new Error('酷我搜索接口 HTTP ' + res.status);
   const text = await res.text();
   const data = parseLooseJson(text);
@@ -639,7 +600,7 @@ async function searchWy(wd, page = 1, limit = 30) {
     const isLocal = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])/i.test(api);
     const getJson = isLocal
       ? (u) => localJson(u)
-      : async (u) => parseLooseJson(await (await fetch(u, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(12000) })).text());
+      : async (u) => parseLooseJson(await (await fetch(u, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(2800) })).text());
     try {
       const q = new URLSearchParams({ keywords: wd, limit: String(size), offset: String(pn * size) });
       const j = await getJson(api + '/search?' + q.toString());
@@ -684,7 +645,7 @@ async function searchWy(wd, page = 1, limit = 30) {
     ];
     for (const url of urls) {
       try {
-        const res = await fetch(url, { headers, signal: AbortSignal.timeout(10000) });
+        const res = await fetch(url, { headers, signal: AbortSignal.timeout(2800) });
         if (!res.ok) continue;
         const data = parseLooseJson(await res.text());
         if (data && data.result && Array.isArray(data.result.songs) && data.result.songs.length) { songs = data.result.songs; note = ''; break; }
@@ -723,10 +684,17 @@ async function searchWy(wd, page = 1, limit = 30) {
 }
 
 async function searchAll(wd, page = 1, limit = 30) {
-  const [a, b, c, d] = await Promise.allSettled([searchKw(wd, page, limit), searchWy(wd, page, limit), searchTx(wd, page, limit), searchKg(wd, page, limit)]);
-  const kwList = a.status === 'fulfilled' ? a.value.list : [];
-  const wyList = b.status === 'fulfilled' ? b.value.list : [];
-  const extraList = [...(c.status === 'fulfilled' ? c.value.list : []), ...(d.status === 'fulfilled' ? d.value.list : [])];
+  // 秒加载：首源成功即回，最多 2800ms，和电脑端一样快
+  const [a, b, c, d] = await fastCollect([
+    searchKw(wd, page, limit), searchWy(wd, page, limit),
+    searchTx(wd, page, limit), searchKg(wd, page, limit)
+  ]);
+  const kwList = (a && a.status === 'fulfilled') ? (a.value.list || []) : [];
+  const wyList = (b && b.status === 'fulfilled') ? (b.value.list || []) : [];
+  const extraList = [
+    ...((c && c.status === 'fulfilled') ? (c.value.list || []) : []),
+    ...((d && d.status === 'fulfilled') ? (d.value.list || []) : [])
+  ];
   const seen = new Set();
   const merged = [];
   const maxLen = Math.max(kwList.length, wyList.length);
@@ -744,21 +712,17 @@ async function searchAll(wd, page = 1, limit = 30) {
     seen.add(k); merged.push(x);
   }
   const errors = [];
-  if (a.status === 'rejected') errors.push('酷我: ' + ((a.reason && a.reason.message) || a.reason));
-  if (b.status === 'rejected') errors.push('网易云: ' + ((b.reason && b.reason.message) || b.reason));
-  if (c.status === 'rejected') errors.push('QQ: ' + ((c.reason && c.reason.message) || c.reason));
-  if (d.status === 'rejected') errors.push('酷狗: ' + ((d.reason && d.reason.message) || d.reason));
+  const names = ['酷我', '网易云', 'QQ', '酷狗'];
+  [a, b, c, d].forEach((r, i) => { if (r && r.status === 'rejected') errors.push(names[i] + ': ' + ((r.reason && r.reason.message) || r.reason)); });
   return {
     list: merged,
-    total: ['a', 'b', 'c', 'd'].reduce((n, k) => n + ({ a: a, b: b, c: c, d: d }[k].status === 'fulfilled' ? ({ a: a, b: b, c: c, d: d }[k].value.total || 0) : 0), 0),
+    total: [a, b, c, d].reduce((n, r) => n + (r && r.status === 'fulfilled' ? (r.value.total || 0) : 0), 0),
     page,
     source: 'all',
     errors
   };
 }
 
-
-/* ---------------- 歌词 ---------------- */
 function parseLrcText(txt) {
   const out = [];
   String(txt || '').split(/\r?\n/).forEach(line => {
@@ -909,7 +873,7 @@ async function getLyric(source, songmid, fallback) {
     try {
       if (require('./market').pluginOn('lrclib', true)) {
         const q2 = new URLSearchParams({ track_name: name, artist_name: String((fallback && fallback.singer) || '') });
-        const r = await fetch('https://api.lrclib.net/track?' + q2.toString(), { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(6000) });
+        const r = await fetch('https://api.lrclib.net/track?' + q2.toString(), { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(2800) });
         if (r.ok) {
           const j = await r.json();
           const lrc = String(j.syncedLyrics || j.plainLyrics || '');
@@ -941,7 +905,7 @@ async function searchTx(wd, page = 1, limit = 30) {
   // 2) 兜底：smartbox（总能返回单曲结果）
   if (!items.length) {
     try {
-      const r = await fetch(`https://c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg?key=${encodeURIComponent(wd)}&format=json`, { headers, signal: AbortSignal.timeout(10000) });
+      const r = await fetch(`https://c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg?key=${encodeURIComponent(wd)}&format=json`, { headers, signal: AbortSignal.timeout(2800) });
       if (r.ok) {
         const j = parseLooseJson(await r.text());
         const arr = (j && j.data && j.data.song && j.data.song.itemlist) || [];
@@ -978,7 +942,7 @@ async function searchTx(wd, page = 1, limit = 30) {
 }
 
 // 直连 HTTPS 小工具（绕过本机代理时用于 QQ 官方接口；失败自动走全局 fetch）
-function httpsJson(method, url, body, headers = {}, timeoutMs = 12000) {
+function httpsJson(method, url, body, headers = {}, timeoutMs = 2800) {
   return new Promise((resolve, reject) => {
     const https = require('https');
     let u; try { u = new URL(url); } catch (e) { return reject(e); }
@@ -1000,7 +964,7 @@ async function searchKg(wd, page = 1, limit = 30) {
   const size = Math.min(30, Math.max(5, Number(limit) || 30));
   const pageNum = Math.max(1, Number(page) || 1);
   const url = `https://mobiles.kugou.com/api/v3/search/song?format=json&keyword=${encodeURIComponent(wd)}&page=${pageNum}&pagesize=${size}&showtype=1`;
-  const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(12000) });
+  const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(2800) });
   if (!res.ok) throw new Error('酷狗搜索接口 HTTP ' + res.status);
   const data = parseLooseJson(await res.text());
   const info = (data && data.data && data.data.info) || [];
@@ -1060,13 +1024,12 @@ async function searchViaScripts(src, wd, page, limit) {
 
 // 星海专栏：聚合星海播放 API 支持的三个平台（网易云/酷我/酷狗），播放统一走星海首选通道
 async function searchXinghai(wd, page = 1, limit = 30) {
-  const [a, b, c] = await Promise.allSettled([
+  const [a, b, c] = await fastCollect([
     searchWy(wd, page, limit), searchKw(wd, page, limit), searchKg(wd, page, limit)
   ]);
-  const lists = [a, b, c].map(r => r.status === 'fulfilled' ? (r.value.list || []) : []);
+  const lists = [a, b, c].map(r => (r && r.status === 'fulfilled') ? (r.value.list || []) : []);
   const seen = new Set();
   const merged = [];
-  // 三平台交错合并，网易云优先（星海 API 对 wy 音质上限最高）
   const maxLen = Math.max(...lists.map(l => l.length));
   for (let i = 0; i < maxLen; i++) {
     for (const l of lists) {
@@ -1078,7 +1041,7 @@ async function searchXinghai(wd, page = 1, limit = 30) {
   }
   const errors = [];
   const names = ['网易云', '酷我', '酷狗'];
-  [a, b, c].forEach((r, i) => { if (r.status === 'rejected') errors.push(names[i] + ': ' + ((r.reason && r.reason.message) || r.reason)); });
+  [a, b, c].forEach((r, i) => { if (r && r.status === 'rejected') errors.push(names[i] + ': ' + ((r.reason && r.reason.message) || r.reason)); });
   return { list: merged, total: merged.length, page, source: 'xinghai', errors, note: '音乐数据来自 星海音乐 · LX Music' };
 }
 

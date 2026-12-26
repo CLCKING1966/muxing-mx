@@ -19,6 +19,7 @@ const dp = require('./dongpian');
 const listenTime = require('./listen-time');
 const watchTime = require('./watch-time');
 const sync = require('./sync');
+const lanPair = require('./lan-pair');
 const agreement = require('./agreement');
 const hotUpdate = require('./hot-update');
 
@@ -482,7 +483,6 @@ app.get('/api/sync/state', (req, res) => {
 app.post('/api/sync/identity', (req, res) => {
   const b = req.body || {};
   let id = require('./identity').read();
-  if (b.resetCode) id = require('./identity').resetCode();
   if (b.deviceName) id = require('./identity').setName(b.deviceName);
   res.json({ ok: true, identity: id });
 });
@@ -504,9 +504,11 @@ app.post('/api/sync/peer-add', (req, res) => {
   const b = req.body || {};
   if (!b.deviceId) return apiErr(res, 400, '缺少设备 ID');
   let url = '';
-  try { url = sync.safeUrl(b.url); } catch {}
+  try { if (b.url) url = sync.safeUrl(b.url); } catch {}
+  const peerCode = String(b.code || '').trim().toUpperCase();
+  if (!peerCode) return apiErr(res, 400, '缺少对方邀请码，请重新配对');
   const c = sync.config();
-  sync.upsertPeer(c, { deviceId: String(b.deviceId), name: String(b.deviceName || '未命名设备').slice(0, 24), url, code: '', lastSync: '' });
+  sync.upsertPeer(c, { deviceId: String(b.deviceId), name: String(b.deviceName || '未命名设备').slice(0, 24), url, code: peerCode, lastSync: '' });
   res.json({ ok: true, peers: sync.config().peers });
 });
 app.get('/api/sync/payload', (req, res) => {
@@ -517,7 +519,16 @@ app.post('/api/sync/push', (req, res) => {
   if (!sync.checkCode(req.query.code)) return apiErr(res, 403, '邀请码不对');
   const b = req.body || {};
   const items = sync.mergePayload(b.payload, sync.config().items);
-  // 登记推过来的设备（若尚未配对且带了地址）
+  // 兜底登记推过来的设备：iOS 没有 http 地址（mxapp://），也必须出现在「已连接设备」里
+  if (b.deviceId && b.deviceId !== require('./identity').read().deviceId) {
+    const cc = sync.config();
+    const old = cc.peers.find(x => x.deviceId === String(b.deviceId));
+    const peerCode = String(b.code || '').trim().toUpperCase() || (old && old.code) || '';
+    sync.upsertPeer(cc, {
+      deviceId: String(b.deviceId), name: String(b.deviceName || '未命名设备').slice(0, 24),
+      url: String(b.url || ''), code: peerCode, lastSync: new Date().toISOString()
+    });
+  }
   res.json({ ok: true, items, payload: sync.buildPayload() });
 });
 app.post('/api/sync/pair', async (req, res) => {
@@ -552,6 +563,7 @@ app.put('/api/sync/client-state', (req, res) => {
   res.json({ ok: true, state: sync.mergeClientState((req.body || {}).state) });
 });
 sync.startAutoSync();
+lanPair.register(app, sync, PORT);
 
 /* ================= 听歌时间（毫秒级精确累计，只累加不覆盖，无编辑/清零入口） ================= */
 app.get('/api/listen-time', (req, res) => {
@@ -1161,6 +1173,9 @@ app.post('/api/music/playlists/:id/tracks', (req, res) => {
   const pl = list.find(x => x.id === req.params.id);
   if (!pl) return apiErr(res, 404, '歌单不存在');
   const key = (track.source || 'kw') + ':' + track.songmid;
+  if (pl.tracks.some(t => ((t.source || 'kw') + ':' + t.songmid) === key)) {
+    return apiErr(res, 409, '该歌单已有歌曲 不可重复加入');
+  }
   if (!pl.tracks.some(t => ((t.source || 'kw') + ':' + t.songmid) === key)) {
     // 保存播放解析所需的完整字段（不再只存 8 个精简字段）：
     // hash/hash320/sqhash/albumId/strMediaMid 是 /api/music/url 重新解析地址的关键，酷狗源尤其依赖 hash
@@ -1445,6 +1460,13 @@ app.post('/api/settings', (req, res) => {
     const arr = Array.isArray(body.slogans) ? body.slogans : String(body.slogans || '').split(/\r?\n/);
     next.slogans = arr.map(x => String(x || '').trim()).filter(Boolean).slice(0, 30).map(x => x.slice(0, 80));
   }
+  // 全量外观/偏好设置（主题色、辅助色、文字颜色、歌词高亮、歌词字号等）随多端同步落盘
+  if (body._prefs !== undefined && body._prefs && typeof body._prefs === 'object' && !Array.isArray(body._prefs)) {
+    next._prefs = { ...(cur._prefs || {}), ...body._prefs };
+  }
+  if (body.theme !== undefined && ['dark', 'light', 'eva', 'custom'].includes(String(body.theme))) {
+    next.theme = String(body.theme);
+  }
   store.saveSettings(next);
   downloader.reloadSettings();
   if (body.proxyUrl !== undefined) { try { net.applyNetwork(); } catch (e) {} }
@@ -1703,6 +1725,7 @@ setTimeout(async () => {
 }, 300);
 app.listen(PORT, HOST, () => {
   net.applyNetwork();
+  lanPair.start(require('./identity'), PORT);
   logger.info('app', `幕星 MX 已启动：http://localhost:${PORT}，性能档位 ${perf.mode}，ffmpeg=${downloader.detectFfmpeg() ? '可用' : '无'}`);
   console.log(`\n  幕星 MX 已启动`);
   console.log(`  → http://localhost:${PORT}`);

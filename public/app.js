@@ -8,6 +8,7 @@
 
   // ===== 手机端原生适配：等比例缩放基准 420dp + 安全区 + 省电轻量模式 =====
   const IS_MOBILE = /MXShell|Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || window.innerWidth <= 820;
+  const IS_IOS_SHELL = typeof window.__mxSystemGlass !== 'undefined';
   const MOBILE_BASE_W = 420;
   let __mxVpDone = false;
   const applyMobileScale = () => {
@@ -30,6 +31,24 @@
 
   const STARTUP_MODES = ['video', 'music', 'discover', 'rank', 'live', 'fav', 'history', 'library'];
   const STARTUP_MODE_NAMES = { video: '影视', music: '音乐', discover: '发现', rank: '榜单', live: '直播', fav: '收藏', history: '历史', library: '下载库' };
+
+  // iOS 原生壳桥：底栏切栏 + 音乐切后台保活（仅在 WKWebView 注入 MXNative 时生效）
+  const IOS_NATIVE = () => (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.MXNative) || null;
+  window.switchTab = (name) => {
+    const tabMode = { '影视': 'video', '音乐': 'music', '发现': 'discover', '榜单': 'rank', '直播': 'live', '收藏': 'fav' };
+    if (tabMode[name]) setMode(tabMode[name]);
+  };
+  (() => {
+    const a = document.getElementById('musicAudio');
+    if (!a) return;
+    const nativeAlive = (action) => {
+      const h = IOS_NATIVE();
+      if (h) { try { h.postMessage({ action, tag: 'music' }); } catch {} }
+    };
+    a.addEventListener('play', () => nativeAlive('acquire'));
+    a.addEventListener('pause', () => nativeAlive('release'));
+    a.addEventListener('ended', () => nativeAlive('release'));
+  })();
   const DEFAULT_PREFS = { startupMode: 'video', compact: false, noAnim: false, liquidGlass: true, ambientOn: true, pageAmbientOn: true, discBubbleOn: true, discToolsOn: true, iconStyle: 'default', filterColor: '#2f8cff', themeAccent: '', themeAccent2: '', themeText: '', lyricColor: '', lyricSize: 18, closeAction: 'tray', perf: 'auto', autoUpdate: true, hwAccel: true, autoplay: true, resume: true, rememberVol: true, autoSwitchSource: true, autoSwitchScope: 'all', windowButtons: 'win', macWindowDots: false, visualBarWidth: 16, visualOpacity: 30, visualMotion: 'spectrum', skipIntroOn: false, skipIntroSec: 90, hotkeysOn: true, fadeMs: 0, eqOn: false, eqGains: [0,0,0,0,0,0,0,0,0,0], danmakuOn: true, danmakuApi: '', danmakuOpacity: 90, danmakuSize: 25, danmakuSpeed: 100, danmakuArea: 100, danmakuStroke: 'stroke', danmakuAntiBlock: true, danmakuFilter: 'all', danmakuBlock: '', customTheme: { accent: '#7c5cff', accent2: '#22d3ee', base: 'dark', bgImg: '', heroImg: '', bgSize: 100, heroSize: 100, bgPos: 'center', heroPos: 'center' } };
   function loadPrefs() {
     try {
@@ -41,20 +60,26 @@
     } catch { return { ...DEFAULT_PREFS, customTheme: { ...DEFAULT_PREFS.customTheme } }; }
   }
   function savePrefs() {
+    state.prefs._mxPrefsAt = Date.now();
     localStorage.setItem('vh-prefs', JSON.stringify(state.prefs));
     applyPrefs();
+    // 外观/偏好落服务端 settings._prefs 与 client-sync，保证多端同步能带全字体颜色等设置
+    try { api('/api/settings', { method: 'POST', body: { _prefs: state.prefs, theme: state.theme } }).catch(() => {}); } catch {}
+    try { uploadClientState(); scheduleAutoSync(); } catch {}
     // 同步后台托盘偏好到服务端文件，供 Electron 主进程同步读取（close 事件不能 await）
     try { api('/api/prefs/close-action', { method: 'POST', body: { action: state.prefs.closeAction === 'quit' ? 'quit' : 'tray' } }).catch(() => {}); } catch {}
   }
   function applyPrefs() {
     const p = state.prefs || DEFAULT_PREFS;
+    // 气泡特效默认开，但不再对 iOS 强制覆盖：性能与气泡特效分组里可随时关闭（先生 23:23）
     document.documentElement.classList.toggle('compact', !!p.compact);
     document.documentElement.classList.toggle('no-anim', !!p.noAnim);
+    // iOS 26+ 原生底栏用系统 .glassEffect，但网页层必须保留 liquid：否则透明胶囊变主题色、气泡特效全部消失
     document.documentElement.classList.toggle('liquid', p.liquidGlass !== false);
-    // 自动模式：NAS（serverLite）或低配机（≤4线程）默认走轻量；手动 lite 强制轻量；full 始终完整
-    // 手机端强制轻量：关掉全屏毛玻璃/装饰动画，显著降低发热与耗电
-    const autoLite = (p.perf || 'auto') === 'auto' && (!!state.serverLite || (navigator.hardwareConcurrency || 8) <= 4);
-    const effLite = IS_MOBILE || p.perf === 'lite' || autoLite;
+    // 默认/自动/完整一律正常全画质全速（Windows/NAS/安卓/iOS 相同，先生 23:25）；
+    // 限帧、降分辨率、简化气泡与减动画只在手动选择「轻量」时启用
+    const autoLite = false;
+    const effLite = p.perf === 'lite';
     document.documentElement.classList.toggle('perf-lite', effLite);
     state.effLite = effLite;   // 供频谱等 JS 动画降频使用
     window.__MX_PERF_LITE = effLite; // 供 webgl-ambient 在初始化时同步降档
@@ -143,7 +168,9 @@
     music: {
       wd: '', items: [], total: 0, loading: false,
       scripts: [], platforms: {}, qualitys: ['128k', '320k', 'flac'],
-      quality: localStorage.getItem('vh-music-quality') || 'flac',
+      // iOS WKWebView 通过自定义 scheme 拉 20~55MB 无损流易被 AVFoundation 误判中断；
+      // iOS 壳首次默认 320k（仍可手动选 FLAC，代理已按文件魔数修正 MIME），其余端保持 FLAC
+      quality: localStorage.getItem('vh-music-quality') || (typeof window.__mxSystemGlass !== 'undefined' ? '320k' : 'flac'),
       platform: (() => { const p = localStorage.getItem('vh-music-platform'); return p && p !== 'all' ? p : 'kw'; })(),
       mode: localStorage.getItem('vh-music-mode') || 'lx',   // lx | xinghai（顶层音乐模式）
       visualOn: localStorage.getItem('mx-visual-on') === '1', // 音频显示开关：记住用户选择，不随关页/切歌关闭
@@ -268,13 +295,22 @@
   /* ---------------- 主题 ---------------- */
   function applyTheme(t) {
     if (!['dark', 'light', 'eva', 'custom'].includes(t)) t = 'dark';
+    const themeChanged = document.documentElement.getAttribute('data-theme') !== t;
     state.theme = t;
     document.documentElement.setAttribute('data-theme', t);
     localStorage.setItem('vh-theme', t);
+    if (themeChanged && window.__mxSyncBooted) {
+      try {
+        state.prefs._mxPrefsAt = Date.now();
+        localStorage.setItem('vh-prefs', JSON.stringify(state.prefs));
+        uploadClientState(); scheduleAutoSync();
+      } catch {}
+    }
     if (t === 'custom' && typeof applyCustomTheme === 'function') applyCustomTheme();
     const ctBox0 = document.getElementById('customThemeBox');
     if (ctBox0) ctBox0.classList.toggle('show', t === 'custom');
     $$('[data-theme-btn]').forEach(b => b.classList.toggle('active', b.dataset.themeBtn === t));
+    $$('[data-theme-card]').forEach(b => b.classList.toggle('active', b.dataset.themeCard === t));
     const meta = $('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', t === 'light' ? '#f3f4f8' : t === 'eva' ? '#0d0817' : '#0a0c11');
   }
@@ -2311,10 +2347,9 @@
   function syncAmbient() {
     if (!window.MXAmbient) return;
     const root = document.documentElement;
-    // 手机端在 perf-lite 下也开启气泡（WebGL 已限帧 24fps / 90 万像素控发热）
+    // 气泡开关独立可控（归在性能与气泡特效分组）：不再因 perf-lite 或手机端绕过开关
     const enabled = state.prefs.ambientOn !== false && root.classList.contains('liquid')
-      && !root.classList.contains('no-anim')
-      && (!root.classList.contains('perf-lite') || IS_MOBILE);
+      && !root.classList.contains('no-anim');
     try {
       if (!enabled) { window.MXAmbient.stop(); return; }
       const discOpen = $('#discModal')?.classList.contains('open');
@@ -2357,6 +2392,16 @@
      （劫持发生在播放中途、不会对跨域生效）。
      改为 captureStream() 取影子流做频谱分析，主播放始终走 <audio> 原生输出，彻底解耦。 */
   function ensureAudioGraph() {
+    // iOS 27.3 根治「只响 1 秒就没声音」：WKWebView 内 AudioContext + MediaStreamSource
+    // 会抢占系统 AVAudioSession 输出，主 <audio> 随即静音；iOS 不建音频图，只给虚拟
+    // analyser（全 0 数据），让频谱走增强版兜底波形，主播放 100% 走原生输出。
+    if (IS_IOS_SHELL) {
+      if (!visualAnalyser) {
+        visualAnalyser = { fftSize: 4096, frequencyBinCount: 2048,
+          getByteFrequencyData: function (a) { if (a && a.fill) a.fill(0); } };
+      }
+      return true;
+    }
     if (visualCtx && visualAnalyser) return true;
     try {
       const a = $('#musicAudio');
@@ -2371,7 +2416,7 @@
       });
       visualAnalyser = visualCtx.createAnalyser();
       // 高分辨率 FFT：真实频谱需要足够 bin 才能在低频段分辨出高低错落（对齐 Lume 的做法）
-      visualAnalyser.fftSize = 4096; visualAnalyser.smoothingTimeConstant = 0.55;
+      visualAnalyser.fftSize = 4096; visualAnalyser.smoothingTimeConstant = 0.42;
       // 静音汇聚节点：仅驱动音频图被渲染，gain=0 不会向外发出任何声音
       visualSilentGain = visualCtx.createGain();
       visualSilentGain.gain.value = 0;
@@ -2409,7 +2454,7 @@
     const ms = Number(state.prefs.fadeMs) || 0;
     if (!a) return;
     a.dataset.volProg = '1';   // 标记：程序设音量，不写入记忆
-    if (ms < 50) { a.volume = getSavedVolume(); return; }
+    if (ms < 50) { a.volume = getSavedVolume(); a.dataset.volProg = ''; return; }
     if (fadeRaf) cancelAnimationFrame(fadeRaf);
     const target = getSavedVolume(), t0 = performance.now();
     const step = () => {
@@ -2417,7 +2462,7 @@
       a.dataset.volProg = '1';
       try { a.volume = Math.max(0, Math.min(1, target * (0.15 + 0.85 * p))); } catch {}
       if (p < 1) fadeRaf = requestAnimationFrame(step);
-      else { fadeRaf = 0; a.dataset.volProg = '1'; a.volume = target; }  // 结束时精确回到记忆值
+      else { fadeRaf = 0; a.volume = target; a.dataset.volProg = ''; }  // 结束时精确回到记忆值并释放写入标记
     };
     fadeRaf = requestAnimationFrame(step);
   }
@@ -2590,10 +2635,12 @@
     } catch {}
   }
   // ===== 多端同步：本机 localStorage 镜像与合并 =====
-  const SYNC_LS_KEYS = ['vh-prefs', 'vh-music-fav', 'vh-music-history', 'vh-history', 'vh-hidden-tags', 'mx-spectrum-lyric', 'mx-disc-style', 'mx-karaoke'];
+  const SYNC_LS_KEYS = ['vh-prefs', 'vh-theme', 'vh-music-fav', 'vh-music-history', 'vh-history', 'vh-hidden-tags', 'mx-spectrum-lyric', 'mx-disc-style', 'mx-karaoke'];
   function collectClientState() {
     const out = {};
     for (const k of SYNC_LS_KEYS) { const v = localStorage.getItem(k); if (v !== null) out[k] = v; }
+    if (state && state.prefs) out['vh-prefs'] = JSON.stringify(state.prefs);
+    if (state && state.theme) out['vh-theme'] = state.theme;
     return out;
   }
   function uploadClientState() {
@@ -2605,7 +2652,18 @@
       if (state[k] === undefined) continue;
       const cur = localStorage.getItem(k);
       if (k === 'vh-prefs' && cur && typeof state[k] === 'string') {
-        try { localStorage.setItem(k, JSON.stringify({ ...JSON.parse(state[k]), ...JSON.parse(cur) })); } catch {}
+        // 外观设置按最后修改时间合并，谁后改谁生效，避免旧默认色覆盖自定义主题色
+        try {
+          const a = JSON.parse(cur) || {}, b = JSON.parse(state[k]) || {};
+          const ta = Number(a._mxPrefsAt) || 0, tb = Number(b._mxPrefsAt) || 0;
+          localStorage.setItem(k, JSON.stringify(tb > ta ? { ...a, ...b } : (tb < ta ? { ...b, ...a } : { ...a, ...b })));
+        } catch {}
+      } else if (k === 'vh-theme') {
+        try {
+          const pa = JSON.parse(localStorage.getItem('vh-prefs') || '{}') || {};
+          const pb = JSON.parse(state['vh-prefs'] || '{}') || {};
+          if ((Number(pb._mxPrefsAt) || 0) > (Number(pa._mxPrefsAt) || 0)) localStorage.setItem(k, state[k]);
+        } catch {}
       } else if ((k === 'vh-music-fav' || k === 'vh-music-history' || k === 'vh-history') && cur) {
         try {
           const a = JSON.parse(cur), b = JSON.parse(state[k]);
@@ -2630,8 +2688,8 @@
       if (ipEl) {
         const port = d.port || 8787;
         const urls = (d.ips || []).map(x => 'http://' + x.address + ':' + port);
-        ipEl.textContent = urls.length ? urls.join('  ·  ') : ('http://localhost:' + port + '（未检测到局域网 IP）');
-        ipEl.dataset.copy = urls[0] || ('http://localhost:' + port);
+        ipEl.textContent = urls.length ? urls.join('  ·  ') : '未检测到局域网 IP，无法跨机配对（请检查网络或设置 MX_LAN_IP）';
+        ipEl.dataset.copy = urls[0] || '';
       }
       const autoEl = $('#syncAuto'); if (autoEl) autoEl.checked = c.autoSync !== false;
       const intEl = $('#syncInterval'); if (intEl) intEl.value = c.intervalMin || 5;
@@ -2641,7 +2699,7 @@
       if (list) list.innerHTML = c.peers.map(p => `
         <div class="sync-peer">
           <span class="sync-peer-ic">▣</span>
-          <div class="sync-peer-info"><b>${esc(p.name || '未命名设备')}</b><small>${esc(p.url || '仅被动登记')} · ${p.lastSync ? '上次同步 ' + esc(p.lastSync.slice(5, 16).replace('T', ' ')) : '尚未同步'}</small></div>
+          <div class="sync-peer-info"><b>${esc(p.name || '未命名设备')}</b><small>${esc(p.url || '由对方主动同步')} · ${p.lastSync ? '上次同步 ' + esc(p.lastSync.slice(5, 16).replace('T', ' ')) : '尚未同步'}</small></div>
           <div class="sync-peer-btns">
             <button type="button" class="mini-btn ghost" data-syncgo="${escAttr(p.deviceId)}">同步</button>
             <button type="button" class="mini-btn ghost" data-syncrm="${escAttr(p.deviceId)}">移除</button>
@@ -2653,14 +2711,75 @@
       ).join('') : '<div class="sync-empty">暂无同步记录</div>';
     } catch {}
   }
+  async function refreshSyncedProfile() {
+    try {
+      const d = await api('/api/settings');
+      const s = (d && d.settings) || {};
+      if (s.profile) { state.profile = s.profile; renderProfile(); }
+      if (Array.isArray(s.slogans) && s.slogans.length) applySlogans(s.slogans);
+      // 同步服务端权威外观设置：主题色/辅助色/文字颜色/歌词高亮/歌词字号全量恢复
+      let themeFromServer = false;
+      if (s._prefs && typeof s._prefs === 'object') {
+        const a = state.prefs || {}, b = s._prefs;
+        const ta = Number(a._mxPrefsAt) || 0, tb = Number(b._mxPrefsAt) || 0;
+        state.prefs = tb > ta ? { ...a, ...b } : (tb < ta ? { ...b, ...a } : { ...a, ...b });
+        localStorage.setItem('vh-prefs', JSON.stringify(state.prefs));
+        themeFromServer = tb >= ta || !ta;
+      }
+      if (themeFromServer && s.theme && ['dark', 'light', 'eva', 'custom'].includes(s.theme) && (IS_IOS_SHELL ? ['dark', 'light', 'custom'].includes(s.theme) : true)) {
+        state.theme = s.theme;
+        document.documentElement.setAttribute('data-theme', s.theme);
+        localStorage.setItem('vh-theme', s.theme);
+      }
+      try { loadPrefsUI(); } catch {}
+      applyPrefs();
+      try { applyTheme(state.theme); } catch {}
+      // 同步后刷新听歌/观影时长与等级
+      try { loadLevels(); } catch {}
+      try { loadListenTime(); } catch {}
+    } catch {}
+  }
+  setTimeout(() => { window.__mxSyncBooted = true; }, 2500);
+  let mxSyncDebounce = null;
+  function scheduleAutoSync() {
+    try {
+      const sw = $('#syncAuto');
+      if (sw && !sw.checked) return;
+      clearTimeout(mxSyncDebounce);
+      mxSyncDebounce = setTimeout(() => { runSync().catch(() => {}); }, 1800);
+    } catch {}
+  }
   async function runSync(deviceId) {
     await uploadClientState();
-    const r = await api('/api/sync/run', { method: 'POST', body: deviceId ? { deviceId } : {} });
+    let r;
+    try {
+      r = await api('/api/sync/run', { method: 'POST', body: deviceId ? { deviceId } : {} });
+    } catch (e) {
+      // 对方换机/重装后邀请码已换新：清除失效配对，提示重新配对，避免每次点同步都报错
+      if (deviceId && /邀请码不对/.test(String(e && e.message || ''))) {
+        try { await api('/api/sync/peers/remove', { method: 'POST', body: { deviceId } }); } catch {}
+        await loadSyncState();
+        toast('对方邀请码已更换，旧配对已清除，请重新配对（在对方生成验证码后填入）');
+        return;
+      }
+      throw e;
+    }
+    if (r && Array.isArray(r.errors) && r.errors.some(x => /邀请码不对/.test(String(x.error || '')))) {
+      for (const err of r.errors) {
+        if (/邀请码不对/.test(String(err.error || '')) && err.deviceId) {
+          try { await api('/api/sync/peers/remove', { method: 'POST', body: { deviceId: err.deviceId } }); } catch {}
+        }
+      }
+      toast('有设备的邀请码已更换，旧配对已清除，请重新配对');
+    }
     const cs = await api('/api/sync/client-state').catch(() => null);
     if (cs && cs.state) { applyClientState(cs.state); applyPrefs(); loadFavorites(); renderMusicList(); }
+    await refreshSyncedProfile();
     await loadSyncState();
     const n = r.results ? r.results.length : (r.result ? 1 : 0);
-    toast(n ? '同步完成：' + n + ' 台设备' : '同步完成');
+    const errs = r.errors || [];
+    if (errs.length) toast('同步失败：' + errs.map(x => (x.device || '设备') + ' ' + (x.error || '')).join('；').slice(0, 160));
+    else toast(n ? '同步完成：' + n + ' 台设备' : '同步完成');
   }
 
   // ===== 观影时间：同样毫秒级双校验精准累计 =====
@@ -2887,7 +3006,7 @@
       // 频段补偿：低频轻微提、高频温和补偿，避免右侧高频被放大成一片高墙（左右更均衡）
       const fc = Math.max(LOW, first * binHz);
       const khz = fc / 1000;
-      const weight = khz >= 1 ? Math.pow(khz, 0.38) : Math.pow(khz, 0.42);
+      const weight = khz >= 1 ? Math.pow(khz, 0.38) : Math.pow(khz, 0.52);
       let e = (peak * 0.6 + (n ? sum / n : 0) * 0.4) * weight;
       visualVals[i] = e > visualVals[i] ? e * 0.5 + visualVals[i] * 0.5 : visualVals[i] * 0.88 + e * 0.12;
       bars[i] = visualVals[i];
@@ -2899,13 +3018,13 @@
       // 自动灵敏度：以中位数为基准把整体拉到合适高度，保留峰谷差异（不把所有柱顶满）
       const sortedVals = bars.slice().sort((a, b) => a - b);
       const median = Math.max(1, sortedVals[Math.floor(sortedVals.length * 0.5)] || peakMax);
-      const target = Math.min(0.22, 0.36 / median);   // 中位数柱子约到 36% 高度，留出峰顶余量
+      const target = Math.min(0.42, 0.56 / median);   // 摇滚高灵敏度：中位数约 56% 高度，鼓点冲得起来
       visualSens = visualSens ? visualSens * 0.85 + target * 0.15 : target;
     }
     const sens = visualSens || 1;
     for (let i = 0; i < cols; i++) {
       // 软压缩(tanh)替代硬截断：强信号保留峰谷与高频细节，永不触顶成一片平墙
-      bars[i] = active ? Math.tanh(bars[i] * sens * 1.35) : 0;
+      bars[i] = active ? Math.tanh(bars[i] * sens * 1.85) : 0;
     }
 
     /* 跨域音源兜底：星海/部分直链被浏览器 taint，captureStream 拿到全 0 → 上面 bars 只有 base 平线。
@@ -2924,7 +3043,7 @@
           specPeaks.push({
             c: ((k * 37 + 11) % 101) / 101,            // 固定中心位置
             w: 0.006 + ((k * 13) % 9) / 620,           // 尖峰宽度
-            amp: 0.32 + ((k * 29) % 67) / 100,         // 尖峰高度
+            amp: 0.48 + ((k * 29) % 52) / 100,         // 尖峰高度（摇滚力量感）
             sp: 1.1 + (k % 5) * 0.5                    // 脉动速度
           });
         }
@@ -2932,13 +3051,13 @@
       for (let i = 0; i < cols; i++) {
         const t = i / Math.max(1, cols - 1);
         if (motion === 'spectrum') {
-          let v = 0.04 + 0.05 * Math.abs(Math.sin(t * 53 + 1.3));   // 底噪密集小柱
+          let v = 0.07 + 0.08 * Math.abs(Math.sin(t * 53 + 1.3));   // 底噪密集小柱
           for (const p of specPeaks) {
             const d = (t - p.c) / p.w;
-            const pulse = 0.72 + 0.28 * Math.sin(now * p.sp + p.c * 12);
+            const pulse = 0.82 + 0.18 * Math.sin(now * p.sp + p.c * 12);
             v += p.amp * Math.exp(-0.5 * d * d) * pulse;
           }
-          bars[i] = Math.min(1, v);
+          bars[i] = Math.min(1, v * 1.15);
         } else if (motion === 'wave') {
           const w1 = Math.sin(t * 9.0 - now * 2.2);
           const w2 = Math.sin(t * 21 + now * 3.1);
@@ -2947,10 +3066,21 @@
           const wave = 0.42 + 0.30 * w1 + 0.18 * w2 + 0.10 * w3;
           bars[i] = Math.min(1, Math.max(0.12, 0.18 + Math.max(0, wave) * env * 0.84));
         } else {
-          const shape = 0.46 + 0.26 * Math.sin(t * 7.5 + 0.6) + 0.16 * Math.sin(t * 17 + 1.2) + 0.08 * Math.sin(t * 31 + 2.1);
-          const envelope = 0.55 + 0.45 * Math.abs(Math.sin(t * 3.1));
-          const pulse = 0.72 + 0.28 * Math.sin(now * 3.2 + i * 0.55);
-          bars[i] = Math.min(1, Math.max(0.12, Math.max(0, shape) * envelope * (0.7 + pulse * 0.42)));
+          // 力量感律动：固定频谱尖峰 + 鼓点冲击包络（快起慢落），杜绝平缓山丘
+          const beatPhase = (now * 2.15) % 1;
+          const kick = Math.exp(-beatPhase * 6.5);
+          const snare = Math.exp(-(((now * 2.15 + 0.5) % 1)) * 9);
+          let v = 0.05 + 0.06 * Math.abs(Math.sin(t * 61 + 0.7));
+          for (let k = 0; k < 14; k++) {
+            const c = ((k * 37 + 11) % 101) / 101;
+            const w = 0.008 + ((k * 13) % 9) / 700;
+            const amp = 0.38 + ((k * 29) % 55) / 100;
+            const pulse = 0.55 + 0.45 * Math.sin(now * (1.4 + (k % 5) * 0.45) + c * 11);
+            const d = (t - c) / w;
+            v += amp * Math.exp(-0.5 * d * d) * pulse;
+          }
+          const lowBoost = 1 + kick * 0.85 * Math.exp(-t * 4.5) + snare * 0.35 * Math.exp(-Math.pow((t - 0.62) * 4, 2));
+          bars[i] = Math.min(1, Math.max(0.05, v * lowBoost * 0.92));
         }
       }
     }
@@ -2961,7 +3091,7 @@
     const volRaw = audioEl && !audioEl.muted ? Math.max(0, Math.min(1, Number(audioEl.volume) || 0)) : 0;
     let volScale = Math.min(1, Math.sqrt(volRaw) * 1.6);
     // 小音量下律动仍要明显；静音/暂停仍归零
-    if (audioEl && !audioEl.paused && !audioEl.muted && volRaw > 0) volScale = Math.max(0.82, volScale);
+    if (audioEl && !audioEl.paused && !audioEl.muted && volRaw > 0) volScale = Math.max(0.95, volScale);
     const motion = state.prefs.visualMotion || 'bounce';
 
     const pitch = cv.width / cols;   // 每列实际占位（含间隙），保证铺满整宽
@@ -3057,7 +3187,7 @@
     if (!visualAnalyser || (!discOn && !mpOn && !dockOn)) { visualRaf = 0; return; }
     // 轻量模式频谱降到 12~15fps，省 CPU（NAS/低配/手机友好）
     if (state.effLite && typeof ts === 'number') {
-      if (ts - lastVisualDraw < (IS_MOBILE ? 83 : 66)) { visualRaf = requestAnimationFrame(drawVisual); return; }
+      if (ts - lastVisualDraw < (IS_MOBILE ? 50 : 50)) { visualRaf = requestAnimationFrame(drawVisual); return; }
       lastVisualDraw = ts;
     }
     const dpr = Math.min(state.effLite ? 1.25 : 2, window.devicePixelRatio || 1);
@@ -3264,37 +3394,54 @@
       });
       a.addEventListener('playing', () => {
         ensureBottomVisual();
+        state.music.failStreak = 0;
       });
-      a.addEventListener('pause', updateMusicTransport);
+      // 内部重载直链会先触发 pause，不能把「自动重连」误显示成用户按了暂停
+      a.addEventListener('pause', () => { if (a.dataset.reloading !== '1') updateMusicTransport(); });
       a.addEventListener('ended', onTrackEnded);
       // 播放中途失败恢复：直链过期/网络抖动/高音质不支持时，重新解析URL换源重试，而不是静默停住。
-      // 重试策略：同一首最多 3 次（第1次重新解析原音质 → 第2次降级128k → 第3次重新解析128k），仍失败才停止并提示。
+      // 防重试风暴：同一首最多 2 次且并发加锁；无损档首错直接降 320k；连续 3 首失败全局降 128k 并停住，
+      // 杜绝「暂停→播放→暂停→播放」无限抖动。
       a.addEventListener('error', async () => {
         const t = state.music.playingTrack;
         if (!t) { updateMusicTransport(); return; }
+        if (a.dataset.retryLock === '1') return;
         const retry = Math.max(0, Number(a.dataset.retry || 0));
-        if (retry >= 3) {
-          toast('这首歌播放失败（已重试3次），已跳过', 3200);
+        if (retry >= 2) {
+          state.music.failStreak = (state.music.failStreak || 0) + 1;
           a.dataset.retry = '0';
-          // 自动跳下一首，避免卡住
-          setTimeout(() => { try { playAdjacent(1); } catch {} }, 400);
+          if (state.music.failStreak >= 3) {
+            state.music.quality = '128k';
+            try { localStorage.setItem('vh-music-quality', '128k'); } catch {}
+            toast('网络或音质不稳定，已自动切换到 128K，请继续播放', 3200);
+            updateMusicTransport();
+            return;
+          }
+          toast('这首歌播放失败，已跳过', 2400);
+          setTimeout(() => { try { playAdjacent(1); } catch {} }, 600);
           return;
         }
+        a.dataset.retryLock = '1';
         a.dataset.retry = String(retry + 1);
         const cur = String((state.music.playingQuality || t._quality || state.music.quality) || '').toLowerCase();
-        // 第2次起降到 128k（更稳），第1次保持原音质重新解析
-        const useQ = retry >= 1 ? '128k' : (cur || '320k');
+        // 无损/高解析首错直接降 320k（无需先原档重解析），再错降 128k
+        const isLossless = /flac|24bit|hires|atmos|master/.test(cur);
+        const useQ = retry >= 1 ? '128k' : (isLossless ? '320k' : (cur || '320k'));
         try {
           const r = await resolveTrackUrl(t, useQ);
           if (!r || !r.url) throw new Error('无播放地址');
+          a.dataset.reloading = '1';
           a.src = trackPlaySrc(r);
           state.music.playingQuality = useQ;
           const qEl = $('#mpQuality'); if (qEl) qEl.textContent = useQ.toUpperCase();
           const p = a.play(); if (p && p.catch) p.catch(() => {});
-          if (retry === 1) toast('播放中断，已自动重连', 1800);
+          setTimeout(() => { a.dataset.reloading = ''; }, 400);
+          if (retry === 0) toast(isLossless ? '无损解码受限，已自动切换 320K' : '播放中断，已自动重连', 1800);
         } catch (e) {
-          // 解析失败也再试一次（下一轮 error 或这里直接推进）
-          if (retry >= 2) { updateMusicTransport(); }
+          a.dataset.reloading = '';
+          if (retry >= 1) updateMusicTransport();
+        } finally {
+          setTimeout(() => { a.dataset.retryLock = ''; }, 900);
         }
       });
       // 卡住检测：缓冲超过 20 秒没恢复（stalled/waiting），主动重载一次URL
@@ -3571,6 +3718,9 @@
   }
 
   async function playTrack(idx, opts) {
+    // 防止遗留的影视 <video> 与音乐 <audio> 同时活跃抢占 iOS 音频输出
+    // （症状：进度条照走、声音播一秒停一会再播、最后彻底静音）
+    try { const vv = $('#video'); if (vv && !vv.paused) vv.pause(); } catch {}
     const m = state.music;
     const list = m.viewList || m.items;
     const track = list[idx];
@@ -3600,6 +3750,12 @@
       $('#mpQuality').textContent = String(r.quality || '').toUpperCase();
       audio.src = trackPlaySrc(r);
       audio.dataset.retry = '0';   // 每首歌重置失败重试计数（避免上首的重试次数累积）
+      // iOS 原生保活：激活 AVAudioSession(.playback + A2DP) 与后台音频任务，
+      // 根治「只响 1 秒就没声音 / 锁屏断声」
+      if (IS_IOS_SHELL && !window.__mxAudioAcquired) {
+        window.__mxAudioAcquired = true;
+        try { window.webkit?.messageHandlers?.MXNative?.postMessage({ action: 'acquire', tag: 'audio' }); } catch {}
+      }
       const p = audio.play();
       if (p && p.catch) p.catch(() => {});
       fadeInAudio(audio);
@@ -4113,7 +4269,9 @@
   function getSavedVolume() {
     if (!state.prefs || state.prefs.rememberVol === false) return 1;
     const v = parseFloat(localStorage.getItem('vh-volume'));
-    return Number.isFinite(v) && v >= 0 && v <= 1 ? v : 1;
+    // 钳下限 0.08：记忆里一旦被淡入/异步事件写入 0 或极小值，
+    // 表现就是「进度条照走但完全没声音」，且换歌也不恢复
+    return Number.isFinite(v) ? Math.max(0.08, Math.min(1, v)) : 1;
   }
   function readProgressMap() { try { return JSON.parse(localStorage.getItem('vh-progress') || '{}') || {}; } catch { return {}; } }
   function saveProgress(key, t, d) {
@@ -4594,6 +4752,7 @@
     bindMxDialog();
     // 音质 / 更多操作菜单：点空白处或按 Esc 立即关闭（先生反馈「点了关不掉」）
     const closeTrackMenus = () => {
+      if (!document.querySelector('.mx-track-more-menu, .track.ops-open')) return;
       $$('.mx-track-more-menu').forEach(m => m.remove());
       $$('.track.ops-open').forEach(r => r.classList.remove('ops-open'));
     };
@@ -4603,8 +4762,25 @@
       closeTrackMenus();
     });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closeTrackMenus(); });
+    // 滑动列表时自动收起更多操作菜单与展开操作条（菜单自身内部滚动除外）
+    window.addEventListener('scroll', e => {
+      if (e.target && e.target.closest && e.target.closest('.mx-track-more-menu')) return;
+      closeTrackMenus();
+    }, true);
+    let mxTouchStartY = 0;
+    window.addEventListener('touchstart', e => {
+      mxTouchStartY = (e.touches && e.touches[0] && e.touches[0].clientY) || 0;
+    }, { passive: true });
+    window.addEventListener('touchmove', e => {
+      const y = (e.touches && e.touches[0] && e.touches[0].clientY) || 0;
+      if (Math.abs(y - mxTouchStartY) > 6) closeTrackMenus();
+    }, { passive: true });
     // 主题
     $$('[data-theme-btn]').forEach(btn => btn.addEventListener('click', () => applyTheme(btn.dataset.themeBtn)));
+    $$('[data-theme-card]').forEach(btn => btn.addEventListener('click', () => {
+      applyTheme(btn.dataset.themeCard);
+      toast('已切换主题：' + (btn.querySelector('b')?.textContent || btn.dataset.themeCard));
+    }));
 
     // 模式切换：影视 / 音乐
     $$('.mode-btn').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
@@ -4755,6 +4931,7 @@
         ['queue', '≡', '加入播放队列', ''],
         ['copy', '⧉', '复制歌曲信息', '']
       ];
+      if (btn.closest('#plTracks')) items.push(['plrm', '−', '从歌单移除', '']);
       const menu = document.createElement('div');
       menu.className = 'mx-track-more-menu';
       menu.dataset.owner = 'more-' + idx;
@@ -4762,7 +4939,7 @@
         items.map(x => `<button type="button" class="mx-mm-item ${x[3]}" data-act="${x[0]}"><span class="mx-mm-ic">${x[1]}</span><span>${x[2]}</span></button>`).join('') +
         `</div>`;
       const r = btn.getBoundingClientRect();
-      const mw = 188, mh = 250;
+      const mw = 188, mh = btn.closest('#plTracks') ? 292 : 250;
       menu.style.left = Math.max(8, Math.min(r.right - mw, window.innerWidth - mw - 8)) + 'px';
       menu.style.top = (r.bottom + 8 + mh > window.innerHeight ? Math.max(8, r.top - mh - 8) : r.bottom + 8) + 'px';
       document.body.appendChild(menu);
@@ -4777,6 +4954,7 @@
         } else if (k === 'dl') { downloadTrack(idx); }
         else if (k === 'addpl') { openPlaylistPicker(t); }
         else if (k === 'fav') { toggleFav(idx); }
+        else if (k === 'plrm' && btn.closest('#plTracks')) { removeTrackFromPlaylist(state.music.playlistId, t); }
       });
       setTimeout(() => { if (document.body.contains(menu)) menu.remove(); }, 5000);
     }
@@ -5240,10 +5418,6 @@
       const addr = $('#syncLocalIp')?.dataset.copy || $('#syncLocalIp')?.textContent || '';
       try { navigator.clipboard.writeText(addr).then(() => toast('本机地址已复制：' + addr)).catch(() => toast(addr)); } catch { toast(addr); }
     });
-    $('#syncResetCode')?.addEventListener('click', async () => {
-      try { await api('/api/sync/identity', { method: 'POST', body: { resetCode: true } }); await loadSyncState(); toast('邀请码已重置，旧连接将失效'); }
-      catch (e) { toast('重置失败：' + e.message); }
-    });
     $('#syncGenCodeBtn')?.addEventListener('click', async () => {
       try {
         const r = await api('/api/sync/challenge', { method: 'POST', body: {} });
@@ -5259,21 +5433,111 @@
       const code = $('#syncCodeValue')?.textContent || '';
       try { navigator.clipboard.writeText(code).then(() => toast('验证码已复制：' + code)).catch(() => toast(code)); } catch { toast(code); }
     });
+  // ===== 局域网自搜索与免码配对（点击连接 -> 对方弹窗同意 -> 直连同步） =====
+  const LAN_PLAT_ICON = { ios: '📱', android: '📱', desktop: '💻', nas: '🖥️' };
+  const LAN_PLAT_NAME = { ios: 'iPhone', android: '安卓', desktop: '电脑 / NAS', nas: 'NAS' };
+  let lanDevices = [], lanAskNonce = '', lanConnectNonce = '', lanTimer = null, lanPoll = null;
+  function lanRender() {
+    const box = $('#syncLanList'); if (!box) return;
+    const st = $('#syncLanStatus');
+    if (st) st.innerHTML = '<i class="sync-lan-dot"></i> 已发现 ' + lanDevices.length + ' 台设备';
+    box.innerHTML = lanDevices.length ? lanDevices.map(d => {
+      const icon = LAN_PLAT_ICON[d.platform] || '💻', plat = LAN_PLAT_NAME[d.platform] || '幕星设备';
+      return '<div class="sync-lan-item"><div class="sync-lan-ico">' + icon + '</div><div class="sync-lan-meta"><b>' + esc(d.deviceName || '幕星设备') + '</b><small>' + esc(plat) + (d.ver ? ' · ' + esc(d.ver) : '') + ' · ' + esc(d.url || '') + '</small></div><button type="button" class="mini-btn primary" data-lanconnect="' + escAttr(d.url || '') + '">连接</button></div>';
+    }).join('') : '<div class="sync-empty">同一局域网内暂未发现其他幕星设备</div>';
+  }
+  async function lanRefresh(force) {
+    try {
+      if (force) { const st = $('#syncLanStatus'); if (st) st.innerHTML = '<i class="sync-lan-dot"></i> 正在扫描同网段设备…'; }
+      const r = await api('/api/sync/lan-devices' + (force ? '?scan=1' : ''));
+      lanDevices = (r && r.devices) || []; lanRender();
+    } catch {}
+  }
+  function lanShowAsk(a) {
+    lanAskNonce = a.nonce;
+    const m = $('#syncLanModal'); if (!m) return;
+    const txt = $('#syncLanAskText'), meta = $('#syncLanAskMeta');
+    if (txt) txt.textContent = (a.deviceName || '幕星设备') + ' 请求连接到本机';
+    if (meta) meta.innerHTML = '平台：' + esc(LAN_PLAT_NAME[a.platform] || a.platform || '幕星设备') + '<br>地址：' + esc(a.url || '') + '<br>点「同意连接」后双方立即互相同步，无需输入邀请码。';
+    m.classList.add('open'); m.setAttribute('aria-hidden', 'false');
+  }
+  function lanCloseAsk() { const m = $('#syncLanModal'); if (m) { m.classList.remove('open'); m.setAttribute('aria-hidden', 'true'); } lanAskNonce = ''; }
+  async function lanPollPending() {
+    try {
+      const r = await api('/api/sync/lan-pending');
+      const reqs = (r && r.requests) || [];
+      if (reqs.length && !lanAskNonce) lanShowAsk(reqs[0]);
+      else if (!reqs.length && lanAskNonce) lanCloseAsk();
+    } catch {}
+  }
+  async function lanDecide(approve) {
+    if (!lanAskNonce) return;
+    const nonce = lanAskNonce;
+    try {
+      await api('/api/sync/lan-decide', { method: 'POST', body: { nonce, approve: !!approve } });
+      toast(approve ? '已同意局域网连接' : '已拒绝连接');
+      if (approve) { try { await refreshSyncedProfile(); } catch {} }
+      await loadSyncState();
+    } catch (e) { toast('操作失败：' + (e.message || '')); }
+    lanCloseAsk();
+  }
+  async function lanConnect(url) {
+    try {
+      const r = await api('/api/sync/lan-connect', { method: 'POST', body: { url } });
+      lanConnectNonce = r.nonce;
+      toast('已发起连接，等待对方点同意…');
+      if (lanPoll) clearInterval(lanPoll);
+      let ticks = 0;
+      lanPoll = setInterval(async () => {
+        ticks++;
+        try {
+          const s = await api('/api/sync/lan-status?nonce=' + encodeURIComponent(lanConnectNonce));
+          if (s.status === 'approved' || (s.approval && s.approval.deviceId)) {
+            clearInterval(lanPoll); lanPoll = null;
+            // 对方回传可能因 iPhone 8787 前台受限而失败，这里从自己发起的轮询里主动取回配对信息
+            if (s.approval && s.approval.deviceId) {
+              try { await api('/api/sync/lan-approved', { method: 'POST', body: { nonce: lanConnectNonce, ...s.approval } }); } catch {}
+            }
+            toast('已连接，正在同步…');
+            await runSync();
+          } else if (s.status === 'rejected' || s.status === 'expired' || s.status === 'error' || ticks > 60) {
+            clearInterval(lanPoll); lanPoll = null;
+            toast(s.status === 'rejected' ? '对方已拒绝连接' : '连接超时或失败');
+          }
+        } catch {}
+      }, 1500);
+    } catch (e) { toast('连接失败：' + (e.message || '')); }
+  }
+  function lanStart() {
+    if (lanTimer) return;
+    lanRefresh(true); lanPollPending();
+    lanTimer = setInterval(() => { lanRefresh(); lanPollPending(); }, 2500);
+    $('#syncLanRefresh')?.addEventListener('click', () => { lanRefresh(true); toast('正在扫描同网段设备…'); });
+    $('#syncLanApprove')?.addEventListener('click', () => lanDecide(true));
+    $('#syncLanReject')?.addEventListener('click', () => lanDecide(false));
+    document.addEventListener('click', e => {
+      const b = e.target.closest('[data-lanconnect]');
+      if (b) lanConnect(b.dataset.lanconnect);
+    });
+  }
+  lanStart();
     $('#syncPairBtn')?.addEventListener('click', async () => {
       const btn = $('#syncPairBtn'); btn.disabled = true;
       try {
         await uploadClientState();
-        const selfUrl = /^https?:/.test(location.origin) ? location.origin : '';
+        const selfUrl = /^https?:/.test(location.origin) ? location.origin : (IS_IOS_SHELL ? 'passive' : '');
         const r = await api('/api/sync/pair', {
           method: 'POST', body: {
             url: $('#syncPeerUrl').value.trim(), code: $('#syncPeerCode').value.trim(),
             verifyCode: $('#syncVerifyCode').value.trim(),
-            name: $('#syncPeerName').value.trim(), selfUrl
+            name: $('#syncPeerName').value.trim(), selfUrl,
+            selfCode: ($('#syncCode')?.textContent || '').trim()
           }
         });
         $('#syncPeerUrl').value = ''; $('#syncPeerCode').value = ''; $('#syncVerifyCode').value = ''; $('#syncPeerName').value = '';
         const cs = await api('/api/sync/client-state').catch(() => null);
         if (cs && cs.state) { applyClientState(cs.state); applyPrefs(); loadFavorites(); renderMusicList(); }
+        await refreshSyncedProfile();
         await loadSyncState();
         toast('已连接 ' + r.peer.name + ' 并完成同步');
       } catch (e) { toast('配对失败：' + (e.message || '请检查地址与邀请码')); }
@@ -5284,7 +5548,11 @@
     });
     $('#syncPeersList')?.addEventListener('click', async e => {
       const go = e.target.closest('[data-syncgo]'), rm = e.target.closest('[data-syncrm]');
-      if (go) { try { await runSync(go.dataset.syncgo); } catch (err) { toast('同步失败：' + err.message); } }
+      if (go) {
+        const peer = ((await api('/api/sync/state').catch(() => null)) || {}).config?.peers?.find(x => x.deviceId === go.dataset.syncgo);
+        if (peer && !peer.url) { toast('该设备由对方主动同步，请在对方点「同步」或等待自动同步'); return; }
+        try { await runSync(go.dataset.syncgo); } catch (err) { toast('同步失败：' + err.message); }
+      }
       if (rm) {
         try { await api('/api/sync/peers/remove', { method: 'POST', body: { deviceId: rm.dataset.syncrm } }); await loadSyncState(); toast('已移除设备'); }
         catch (err) { toast('移除失败：' + err.message); }
@@ -5321,9 +5589,9 @@
     function versionText() {
       if (IS_MOBILE) {
         const m = String(document.querySelector('script[src*="app.js"]')?.getAttribute('src') || '').match(/[?&]v=(\d+\.\d+\.\d+)/);
-        return m ? 'v' + m[1] : 'v0.7.2';
+        return m ? 'v' + m[1] : 'v0.7.3';
       }
-      return (state.health && state.health.version) ? 'v' + state.health.version : 'v0.7.2';
+      return (state.health && state.health.version) ? 'v' + state.health.version : 'v0.7.3';
     }
     let updPollTimer = null, updReadyShown = false;
     function showUpdateReady() {
@@ -6435,10 +6703,21 @@
     catch (e) { toast('删除失败：' + e.message); }
   }
   async function addTrackToPlaylist(plId, track) {
+    if (!track) return false;
+    const key = (track.source || 'kw') + ':' + (track.songmid || '');
+    const cur = (state.music.playlists || []).find(p => p.id === plId);
+    if (cur && (cur.tracks || []).some(t => ((t.source || 'kw') + ':' + t.songmid) === key)) {
+      toast('该歌单已有歌曲 不可重复加入', 3000);
+      return false;
+    }
     try {
       const r = await api('/api/music/playlists/' + enc(plId) + '/tracks', { method: 'POST', body: { track } });
       state.music.playlists = r.playlists || []; renderPlaylists(); return true;
-    } catch (e) { toast('添加失败：' + e.message); return false; }
+    } catch (e) {
+      if (/不可重复加入|409/.test(String(e && e.message || ''))) toast('该歌单已有歌曲 不可重复加入', 3000);
+      else toast('添加失败：' + e.message);
+      return false;
+    }
   }
   async function removeTrackFromPlaylist(plId, track) {
     try {
@@ -6580,11 +6859,53 @@
     });
   }
 
-  // ===== 免责声明：每次启动均需阅读并确认（不永久免弹），后端累计确认次数 =====
+  // ===== 免责声明：签署一次后免弹（CONFIG_DIR 持久 + localStorage + 原生 UserDefaults 三重保险） =====
   let agreementAccepted = false;
+  const AGREEMENT_LOCAL_KEY = 'mx_agreement_signed_v1';
+  function mxNativePost(action) {
+    try { window.webkit?.messageHandlers?.MXNative?.postMessage({ action }); } catch {}
+  }
+  function nativeAgreementSigned() {
+    return new Promise(resolve => {
+      if (!window.webkit?.messageHandlers?.MXNative) return resolve(null);
+      let done = false;
+      const finish = v => { if (done) return; done = true; clearTimeout(timer); resolve(v); };
+      const timer = setTimeout(() => finish(null), 400);
+      window.__mxAgreementSigned = finish;
+      mxNativePost('agreementSigned');
+    });
+  }
+  function persistAgreement() {
+    agreementAccepted = true;
+    try {
+      localStorage.setItem(AGREEMENT_LOCAL_KEY, 'v1.0');
+      sessionStorage.setItem(AGREEMENT_LOCAL_KEY, 'v1.0');
+    } catch {}
+    mxNativePost('signAgreement');
+    try { fetch('/api/agreement', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', keepalive: true }).catch(() => {}); } catch {}
+  }
+  function hideAgreementModal() {
+    const modal = $('#agreementModal');
+    if (modal) modal.hidden = true;
+    document.body.style.overflow = '';
+  }
   async function checkAgreement() {
     if (agreementAccepted) return true;
-    try { await api('/api/agreement'); } catch {}
+    // 1) 同步本地优先：签署过立刻放行，不等网络也不闪弹窗
+    try {
+      if (localStorage.getItem(AGREEMENT_LOCAL_KEY) === 'v1.0' || sessionStorage.getItem(AGREEMENT_LOCAL_KEY) === 'v1.0') {
+        agreementAccepted = true;
+        api('/api/agreement', { method: 'POST', body: {} }).catch(() => {});
+        return true;
+      }
+    } catch {}
+    // 2) 原生 UserDefaults（iOS）
+    const nativeSigned = await nativeAgreementSigned();
+    if (nativeSigned === true) { persistAgreement(); hideAgreementModal(); return true; }
+    // 3) 后端签署记录（电脑端 / NAS / 本地内核）
+    let info = null;
+    try { info = await api('/api/agreement'); } catch {}
+    if (info && info.signed === true) { persistAgreement(); hideAgreementModal(); return true; }
     const modal = $('#agreementModal'); if (!modal) return true;
     modal.hidden = false;
     document.body.style.overflow = 'hidden';
@@ -6595,19 +6916,12 @@
     cb?.addEventListener('change', syncAgreeBtn);
     cb?.addEventListener('input', syncAgreeBtn);
     syncAgreeBtn();
-    btn?.addEventListener('click', async () => {
+    btn?.addEventListener('click', () => {
       if (!cb || !cb.checked) return;
-      btn.disabled = true; btn.textContent = '正在确认…';
-      try {
-        await api('/api/agreement', { method: 'POST', body: {} });
-        agreementAccepted = true;
-        modal.hidden = true;
-        document.body.style.overflow = '';
-        toast('已确认免责声明，欢迎使用幕星 MX');
-      } catch (e) {
-        btn.disabled = false; btn.textContent = '我已阅读并同意，继续使用';
-        toast('确认失败：' + (e.message || '请重试'));
-      }
+      persistAgreement();
+      hideAgreementModal();
+      if (btn) btn.disabled = true;
+      toast('已确认免责声明，欢迎使用幕星 MX');
     });
     return false;
   }
@@ -6651,6 +6965,8 @@
       applyPrefs();
       state.ffmpeg = h.ffmpeg;
       const isWin = h.env === 'windows';
+      // iOS 原生壳启动时无条件注入 window.__mxSystemGlass（true/false），安卓/Windows/NAS 均无此变量
+      const isIOS = typeof window.__mxSystemGlass !== 'undefined';
       document.documentElement.classList.toggle('is-win', isWin);
       // 版本优先取前端 index.html 里随 bump 同步的值，后端仅兜底。
       // 避免旧服务进程缓存旧 package.json 导致关于页显示旧版本号。
@@ -6658,15 +6974,32 @@
       const frontVer = (av && av.textContent || '').replace(/^v/, '').trim();
       const dispVer = /^\d+\.\d+\.\d+$/.test(frontVer) ? frontVer : (h.version || '0.7.0');
       const fb = $('#footBrand');
-      if (fb) fb.textContent = `幕星 MX v${dispVer} · ${isWin ? 'Windows 本地运行' : '运行于你的 NAS'}`;
+      if (fb) fb.textContent = `幕星 MX v${dispVer} · ${isWin ? 'Windows 本地运行' : isIOS ? '运行于您的 iPhone' : '运行于你的 NAS'}`;
       if (av) av.textContent = 'v' + dispVer;
       if (avk) avk.textContent = 'v' + dispVer;
       const hd = $('#heroDesc');
       if (hd) hd.textContent = isWin
         ? '接入你自己的影视采集源，同时检索、去重合并、在线播放与离线下载。数据只存在这台电脑上，不需要 NAS。'
-        : '接入你自己的影视采集源，同时检索、去重合并、在线播放与离线下载。数据只存在你的 NAS 上。';
+        : isIOS
+          ? '接入你自己的影视采集源，同时检索、去重合并、在线播放与离线下载。数据只存在你的 iPhone 上，不需要 NAS。'
+          : '接入你自己的影视采集源，同时检索、去重合并、在线播放与离线下载。数据只存在你的 NAS 上。';
       $('#footStatus').textContent = `服务在线 · ${h.ffmpeg ? 'ffmpeg 已就绪' : '内置下载引擎'} · Node ${h.node}`;
-    }).catch(() => { $('#footStatus').textContent = '无法连接服务'; });
+      // 手机原生壳后台探测外网：区分「内核正常但设备无外网」与「包内内核缺失」
+      if (window.MXNative && window.MXHttpBridge) {
+        const probes = ['https://www.baidu.com', 'https://www.qq.com', 'https://music.163.com'];
+        (async () => {
+          let ok = false;
+          for (const u of probes) {
+            try { const r = await window.MXHttpBridge.fetch(u, { method: 'GET' }); if (r && r.ok) { ok = true; break; } } catch {}
+          }
+          const fs = $('#footStatus');
+          if (!ok && fs && fs.textContent.startsWith('服务在线')) fs.textContent += ' · 外网不可达';
+        })();
+      }
+    }).catch((e) => {
+      const fs = $('#footStatus');
+      if (fs) fs.textContent = '无法连接服务（' + ((e && e.message) || '本地内核未就绪') + '）';
+    });
     state.pollTimer = setInterval(() => {
       if (document.visibilityState === 'visible' && state.tasks.some(t => t.status === 'downloading' || t.status === 'queued')) fetchTasks();
     }, IS_MOBILE ? 3000 : 1500);
@@ -6697,6 +7030,8 @@
     // 多端同步：启动即把本机 localStorage 镜像到服务端，并定时刷新
     uploadClientState();
     setInterval(uploadClientState, IS_MOBILE ? 15 * 60 * 1000 : 5 * 60 * 1000);
+    // iOS 没有可被对方直连的 http 服务，由 iOS 定时主动同步完成双向数据交换
+    if (IS_IOS_SHELL) setInterval(() => { if (document.visibilityState === 'visible') runSync().catch(() => {}); }, 5 * 60 * 1000);
     document.addEventListener('visibilitychange', () => {
       ltFlush(true); vtFlush(true);
       // 回到前台：恢复被后台停掉的动画循环（播放态不变，功能不缺失）
@@ -6787,12 +7122,34 @@
   window.addEventListener('scroll', closeMxMenu, true);
   window.addEventListener('resize', closeMxMenu);
 
+  // iOS 音频会话中断/切后台恢复：原生通知与回前台时拉起播放，避免「放一会没声音」
+  window.__mxResumeAudio = () => {
+    const a = $('#musicAudio');
+    if (!a || a.ended || !state.music || !state.music.playingTrack) return;
+    // 系统静默摘掉音频输出时 a.paused 仍为 false，进度条照走却没声音；
+    // 无论 paused 与否都重新 play() 申请媒体输出断言，并复位音量/静音
+    try { if (a.muted) a.muted = false; if (a.volume < 0.08) a.volume = getSavedVolume(); } catch {}
+    const p = a.play(); if (p && p.catch) p.catch(() => {});
+  };
+  if (IS_IOS_SHELL) {
+    setInterval(() => {
+      const a = $('#musicAudio');
+      if (a && a.dataset.reloading !== '1' && !a.paused && !a.ended && state.music && state.music.playingTrack) window.__mxResumeAudio();
+    }, 3000);
+  }
   document.addEventListener('visibilitychange', () => {
-    document.documentElement.classList.toggle('page-hidden', document.visibilityState !== 'visible');
+    const vis = document.visibilityState === 'visible';
+    document.documentElement.classList.toggle('page-hidden', !vis);
+    const a = $('#musicAudio');
+    if (a && !vis && !a.paused) a.dataset.bgPlaying = '1';
+    if (vis) {
+      if (a && a.dataset.bgPlaying === '1') { delete a.dataset.bgPlaying; window.__mxResumeAudio(); }
+      else if (typeof window.__mxSystemGlass !== 'undefined') window.__mxResumeAudio();
+    }
   });
 
-  // 手机端替换原生丑陋的颜色弹窗为自定义精致调色板
-  if (IS_MOBILE) {
+  // 手机端替换原生颜色弹窗为自定义调色板；iOS 壳直接用系统原生颜色选择器（先生 23:08 要求）
+  if (IS_MOBILE && typeof window.__mxSystemGlass === 'undefined') {
     const PALETTE = ['#ff6a3d','#ffb347','#ff5c7c','#f43f5e','#a855f7','#7c5cff',
       '#3b82f6','#2f8cff','#22d3ee','#10b981','#34d399','#eab308',
       '#eef0f6','#94a3b8','#475569','#1e293b'];

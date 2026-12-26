@@ -7,8 +7,8 @@
 (function () {
   'use strict';
   const MOBILE = /MXShell|Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || window.innerWidth <= 820;
-  // 低配分级：HD630/HD5xx/UHD6xx/核显/软渲染/低线程/手机 → 自动降档，避免核显吃满与手机发热
-  const LOW_HINT = MOBILE || (navigator.hardwareConcurrency || 8) <= 4 || window.__MX_PERF_LITE === true;
+  // 低配降档只由「性能模式=轻量」控制；默认/自动/完整一律正常全画质（Windows/NAS/iOS 相同，先生 23:25）
+  const LOW_HINT = window.__MX_PERF_LITE === true;
   let lowGpu = LOW_HINT;
   let gpuName = '';
 
@@ -87,8 +87,11 @@ void main(){
   for(int i=0;i<2;i++){
     float h=float(i),dir=1.-2.*h;
     float vtime=t*(.59-.14*h)+h*2.94;
-    vec2 center=vec2(110.+(plane.x-220.)*h+dir*(121.*sin(vtime)+45.*sin(t*.988+h)),820.-580.*h+109.*cos(.78*vtime)+35.*sin(t*.97+h));
-    float size=min(1.,plane.x/1300.)*(121.-37.*h)*(1.+.17*sin(.71*t+4.*h)+.08*e+.026*b);
+    // 窄屏（手机）重新分布两个透镜气泡：一个落中上、一个落中下，避免被顶栏/底栏挤出只显一个；宽屏保持原坐标
+    float narrow=1.-smoothstep(700.,1300.,plane.x);
+    vec2 center=vec2(mix(110.+(plane.x-220.)*h,plane.x*(.26+.48*h),narrow)+dir*(121.*sin(vtime)+45.*sin(t*.988+h))*mix(1.,.62,narrow),
+                     mix(820.-580.*h,plane.y*(.74-.42*h),narrow)+109.*cos(.78*vtime)+35.*sin(t*.97+h));
+    float size=min(1.,plane.x/1300.)*(121.-37.*h)*mix(1.,1.42,narrow)*(1.+.17*sin(.71*t+4.*h)+.08*e+.026*b);
     vec2 pos=(p-center)/size;
     if(abs(pos.x)<1.6&&abs(pos.y)<1.6){
       float rad=length(pos),theta=atan(pos.y,pos.x);
@@ -152,9 +155,9 @@ void main(){
 
   const VS = 'attribute vec2 p; void main(){gl_Position=vec4(p,0.,1.);}';
 
-  // 低配简化着色器：透镜 2→1、噪声 2→1、去高频高光与颗粒、点阵更疏，片元成本约减半
+  // 低配简化着色器：保留 2 个伴随透镜气泡（先生「和电脑端一个思路，以后都要见气泡」），
+  // 仅降噪声 2→1、去高频高光与颗粒、点阵更疏，配合限帧与分辨率上限控发热
   const FRAG_LOW = FRAG
-    .replace('for(int i=0;i<2;i++){', 'for(int i=0;i<1;i++){')
     .replace('float n=noise(p*2.+vec2(t*.42,-t*.29))*.69+noise(p*4.+vec2(-t*.31,t*.26))*.31;', 'float n=noise(p*2.+vec2(t*.42,-t*.29));')
     .replace(/  col\+=.088\*gauss\(\(rr-\.712\)[^\r\n]*[\r\n]/, '')
     .replace(/  col\+=.15\*gauss\(\(length\(p\+vec2\(\.49,\.23\)\)[^\r\n]*[\r\n]/, '')
@@ -212,15 +215,11 @@ void main(){
     const gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, preserveDrawingBuffer: false });
     if (!gl) return false;
     state.gl = gl;
-    // 读真实 GPU 型号：HD630/HD5xx/UHD6xx/软渲染直接进低配档
+    // 仅记录 GPU 名称供诊断；绝不因 GPU 型号自动降画质（降档只由性能模式=轻量控制，先生 23:25）
     try {
       const dbg = gl.getExtension('WEBGL_debug_renderer_info');
-      if (dbg) {
-        gpuName = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '');
-        if (/HD\s*(Graphics)?\s*[3456]\d{2}|UHD\s*6\d{2}|Iris|SwiftShader|Basic Render|llvmpipe|Mali|Adreno|PowerVR/i.test(gpuName)) lowGpu = true;
-      }
+      if (dbg) gpuName = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '');
     } catch {}
-    if (window.__MX_PERF_LITE) lowGpu = true;
     const tex = gl.createTexture(); state.texture = tex;
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -278,9 +277,9 @@ void main(){
     const gl = state.gl, canvas = state.canvas;
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!h || !w) return null;
-    // 低配/手机降分辨率控发热；高配保留原上限不降画质
-    const maxPixels = lowGpu ? (MOBILE ? 550000 : 1000000) : (MOBILE ? 900000 : 2500000);
-    const maxDpr = lowGpu ? (MOBILE ? 0.85 : 1.0) : (MOBILE ? 1.0 : 1.65);
+    // 仅轻量档降分辨率；默认/自动/完整一律正常上限（手机与桌面同画质）
+    const maxPixels = lowGpu ? 1000000 : 2500000;
+    const maxDpr = lowGpu ? 1.0 : 1.65;
     const scale = Math.min(devicePixelRatio || 1, maxDpr, Math.sqrt(maxPixels/(w*h)));
     const width = Math.round(w*scale), height = Math.round(h*scale);
     if (canvas.width !== width || canvas.height !== height) {
@@ -313,23 +312,15 @@ void main(){
     state.raf = 0; state.frames = (state.frames || 0) + 1;
     const gl = state.gl, audio = state.audio, motion = state.motion;
     if (!state.active || document.hidden || gl.isContextLost()) return;
-    // 高配全速跟随刷新率；低配/手机按设备限帧，无音频播放时进一步降到约 12fps 省电
+    // 手机端硬锁 30fps（iPhone 高刷屏不得往上冲，省电与发热优先）；桌面端仅轻量档限帧
     const playing = !!(audio && !audio.paused);
-    const minGap = lowGpu ? (MOBILE ? (playing ? 50 : 83) : (playing ? 33 : 83)) : (MOBILE ? 42 : 0);
+    const isMobile = (typeof IS_MOBILE !== 'undefined' && IS_MOBILE)
+      || /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent || '')
+      || !!window.MXNative || !!window.__mxNativeGlass;
+    const minGap = isMobile ? 34 : (lowGpu ? (playing ? 33 : 83) : 0);
     if (minGap) {
       const gap = state.lastFrame ? now - state.lastFrame : minGap;
-      // 留 2ms 容差，避免 setTimeout→rAF 相位误差让帧一直卡在边界不绘制
-      if (gap < minGap - 2) { schedule(Math.max(8, minGap - gap + 4)); return; }
-    } else if (!state.downgraded && state.lastFrame) {
-      // 自适应保护：高配机若连续 15 帧低于 30fps（HD630 等核显），自动切简化着色器
-      const gap = now - state.lastFrame;
-      if (gap > 0 && gap < 400) {
-        state.slowStreak = gap > 34 ? state.slowStreak + 1 : Math.max(0, state.slowStreak - 1);
-        if (state.slowStreak >= 15) {
-          state.downgraded = true; lowGpu = true;
-          try { buildProgram(); } catch {}
-        }
-      }
+      if (gap < minGap - 0.5) { schedule(Math.max(8, minGap - gap + 2)); return; }
     }
     state.lastFrame = now;
     const dt = now - state.start;
@@ -375,6 +366,12 @@ void main(){
   }
 
   function start(mode, full) {
+    // 性能模式切换时实时同步正常/轻量着色器，切回自动/完整立刻恢复全画质
+    const wantLite = window.__MX_PERF_LITE === true;
+    if (lowGpu !== wantLite) {
+      lowGpu = wantLite;
+      if (state.gl) { try { buildProgram(); } catch {} }
+    }
     if (!state.gl && !init()) return;
     state.active = true;
     state.mode = mode || 'orb';

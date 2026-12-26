@@ -179,6 +179,12 @@
       var q = url.indexOf('?') >= 0 ? new URLSearchParams(url.slice(url.indexOf('?') + 1)) : new URLSearchParams();
       var p = url.split('?')[0];
       var body = parseBody(init);
+      // 视频/音频流必须直连原生 mxapp:// 流式代理（Range、真实响应头、正确 Referer、无 3MB 上限），
+      // 禁止走 3MB/12s 的 JSON HTTP 桥或虚拟服务端，否则 iOS/安卓影视全源无法播放、音乐易断流
+      if (p === '/api/proxy/hls' || p === '/api/proxy/stream' || p === '/api/proxy/image'
+          || p === '/proxy/hls' || p === '/proxy/stream' || p === '/proxy/image') {
+        return origFetch.apply(this, arguments);
+      }
       // 内置音乐源脚本优先走本地清单，确保 12 个随包源稳定可见
       if (p === '/api/music/scripts' && window.MXMusicLocal) {
         var sr = window.MXMusicLocal.handle(p, method, body, q);

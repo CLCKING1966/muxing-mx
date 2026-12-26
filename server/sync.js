@@ -10,9 +10,76 @@ const watchTime = require('./watch-time');
 const FILE = path.join(store.DATA_DIR, 'sync.json');
 const CLIENT_FILE = path.join(store.DATA_DIR, 'client-sync.json');
 const DEFAULT_ITEMS = { favorites: true, playlists: true, history: true, musicFav: true, musicHistory: true, listenTime: true, watchTime: true, settings: true, prefs: true };
-const SETTINGS_SYNC_KEYS = ['slogans', 'profile', '_prefs'];
+const SETTINGS_SYNC_KEYS = ['slogans', 'profile', '_prefs', 'theme'];
 
-const defaultCfg = () => ({ peers: [], autoSync: true, intervalMin: 5, items: { ...DEFAULT_ITEMS }, lastSyncAt: '', log: [] });
+/* 防御：_prefs 曾被 { ...字符串 } 展开成百万级数字键，导致同步 payload 膨胀到 25MB 并全线超时；
+   解析出被拆散的原始偏好 JSON 并自愈落盘，同时杜绝字符串再次被展开 */
+function parseFirstJsonObject(str) {
+  let depth = 0, inStr = false, esc = false;
+  for (let i = 0; i < str.length; i++) {
+    const c = str[i];
+    if (inStr) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inStr = false; continue; }
+    if (c === '"') inStr = true;
+    else if (c === '{') depth++;
+    else if (c === '}' && --depth === 0) { try { return JSON.parse(str.slice(0, i + 1)); } catch { return null; } }
+  }
+  return null;
+}
+function sanitizePrefs(v) {
+  if (!v) return {};
+  if (typeof v === 'string') {
+    if (v.length > 200 && v.trim().startsWith('{')) {
+      const obj = parseFirstJsonObject(v);
+      return obj && typeof obj === 'object' ? sanitizePrefs(obj) : {};
+    }
+    try { return sanitizePrefs(JSON.parse(v)); } catch { return {}; }
+  }
+  if (Array.isArray(v) || typeof v !== 'object') return {};
+  const keys = Object.keys(v), digits = keys.filter(k => /^\d+$/.test(k));
+  const out = {};
+  for (const k of keys) if (!/^\d+$/.test(k)) out[k] = v[k];
+  if (digits.length >= 100) {
+    digits.sort((a, b) => Number(a) - Number(b));
+    const restored = parseFirstJsonObject(digits.map(k => String(v[k])).join(''));
+    if (restored && typeof restored === 'object' && !Array.isArray(restored)) return { ...restored, ...out };
+    return out;
+  }
+  for (const [k, val] of Object.entries(out)) {
+    if (typeof val === 'string' && val.length > 200 && val.trim().startsWith('{')) {
+      const obj = sanitizePrefs(val);
+      if (Object.keys(obj).length) out[k] = obj;
+    }
+  }
+  return out;
+}
+function mergePrefsByTime(local, inc) {
+  const a = sanitizePrefs(local), b = sanitizePrefs(inc);
+  const ta = Number(a._mxPrefsAt) || 0, tb = Number(b._mxPrefsAt) || 0;
+  if (tb > ta) return { ...a, ...b };
+  if (tb < ta) return { ...b, ...a };
+  const out = { ...a };
+  for (const [k, v] of Object.entries(b)) {
+    if (v === '' || v === null || v === undefined) continue;
+    out[k] = (v && typeof v === 'object' && !Array.isArray(v) && out[k] && typeof out[k] === 'object')
+      ? { ...out[k], ...v } : v;
+  }
+  return out;
+}
+function selfHealPrefs() {
+  try {
+    const s = store.loadSettings() || {};
+    if (!s._prefs) return;
+    const dirty = typeof s._prefs === 'string' ||
+      (s._prefs && typeof s._prefs === 'object' && Object.keys(s._prefs).filter(k => /^\d+$/.test(k)).length >= 100);
+    if (!dirty) return;
+    const clean = sanitizePrefs(s._prefs);
+    store.saveSettings({ ...s, _prefs: clean });
+    console.log('[sync] 已自愈膨胀的 _prefs 设置');
+  } catch {}
+}
+
+
+const defaultCfg = () => ({ peers: [], autoSync: true, intervalMin: 1, items: { ...DEFAULT_ITEMS }, lastSyncAt: '', log: [] });
 function config() {
   try {
     const d = JSON.parse(fs.readFileSync(FILE, 'utf8'));
@@ -28,22 +95,36 @@ function writeData(name, val) { fs.mkdirSync(store.DATA_DIR, { recursive: true }
 function checkCode(code) { return String(code || '').trim().toUpperCase() === identity.read().code.toUpperCase(); }
 /* 端到端一次性验证码：10 分钟有效，配对时必须由另一端填入并核验 */
 const CHALLENGE_TTL = 10 * 60 * 1000;
-const challenges = new Map();
+const CH_FILE = path.join(store.DATA_DIR, 'sync-challenges.json');
+function loadChallenges() {
+  const m = new Map();
+  try {
+    const d = JSON.parse(fs.readFileSync(CH_FILE, 'utf8')) || {};
+    const now = Date.now();
+    for (const [k, v] of Object.entries(d)) if (v && now - v.at <= CHALLENGE_TTL) m.set(k, v);
+  } catch {}
+  return m;
+}
+function saveChallenges(m) {
+  try { fs.mkdirSync(store.DATA_DIR, { recursive: true }); fs.writeFileSync(CH_FILE, JSON.stringify(Object.fromEntries(m)), 'utf8'); } catch {}
+}
 function createChallenge() {
+  const m = loadChallenges();
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const b = crypto.randomBytes(6);
   let code = '';
   for (let i = 0; i < 6; i++) code += chars[b[i] % chars.length];
-  const now = Date.now();
-  for (const [k, v] of challenges) if (now - v.at > CHALLENGE_TTL) challenges.delete(k);
-  challenges.set(code, { at: now });
+  m.set(code, { at: Date.now() });
+  saveChallenges(m);
   return code;
 }
 function verifyChallenge(code) {
   const c = String(code || '').trim().toUpperCase();
-  const v = challenges.get(c);
+  const m = loadChallenges();
+  const v = m.get(c);
   if (!v || Date.now() - v.at > CHALLENGE_TTL) return false;
-  challenges.delete(c); // 一次性
+  m.delete(c); // 一次性
+  saveChallenges(m);
   return true;
 }
 function localIps() {
@@ -56,11 +137,25 @@ function localIps() {
       out.push({ name, address: it.address });
     }
   }
+  // 兜底：网卡只暴露回环/APIPA 时允许 MX_LAN_IP 显式指定，避免同步页空白无从配对
+  if (!out.length && /^\d+\.\d+\.\d+\.\d+$/.test(process.env.MX_LAN_IP || '')) {
+    out.push({ name: '手动指定', address: process.env.MX_LAN_IP });
+  }
   return out;
 }
 function safeUrl(u) {
-  try { const x = new URL(String(u || '')); if (!['http:', 'https:'].includes(x.protocol)) throw new Error('bad'); return x.origin.replace(/\/$/, ''); }
-  catch { throw new Error('设备地址格式不对，应形如 http://192.168.1.10:8787'); }
+  try {
+    const x = new URL(String(u || ''));
+    if (!['http:', 'https:'].includes(x.protocol)) throw new Error('bad');
+    const host = String(x.hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
+    if (host === 'localhost' || host === '0.0.0.0' || host === '::1' || /^127\./.test(host)) {
+      throw new Error('不能填本机地址 http://localhost:' + x.port + '，请填对方电脑或 NAS 的局域网 IP（如 http://192.168.1.10:8787）');
+    }
+    return x.origin.replace(/\/$/, '');
+  } catch (e) {
+    if (e && /不能填本机地址/.test(e.message)) throw e;
+    throw new Error('设备地址格式不对，应形如 http://192.168.1.10:8787');
+  }
 }
 async function httpJson(url, opts = {}) {
   const r = await fetch(url, { ...opts, signal: AbortSignal.timeout(opts.timeout || 8000) });
@@ -84,6 +179,7 @@ function mergeArrayByKey(cur, inc, keyFn) {
   return out;
 }
 function buildPayload(items = config().items) {
+  selfHealPrefs();
   const p = {};
   if (items.favorites) p.favorites = readData('favorites.json', []);
   if (items.playlists) p.playlists = readData('playlists.json', []);
@@ -92,7 +188,7 @@ function buildPayload(items = config().items) {
   if (items.watchTime) p.watchTime = watchTime.allShards();
   if (items.settings) {
     const s = store.loadSettings() || {}, pick = {};
-    for (const k of SETTINGS_SYNC_KEYS) if (s[k] !== undefined) pick[k] = s[k];
+    for (const k of SETTINGS_SYNC_KEYS) if (s[k] !== undefined) pick[k] = (k === '_prefs' ? sanitizePrefs(s[k]) : s[k]);
     p.settings = pick;
   }
   const cs = readData('client-sync.json', {});
@@ -131,9 +227,12 @@ function mergePayload(p, items = config().items) {
   }
   if (items.settings && p.settings && typeof p.settings === 'object') {
     const cur = store.loadSettings() || {};
+    const incAt = Number((p.settings._prefs && p.settings._prefs._mxPrefsAt) || 0);
+    const curAt = Number((cur._prefs && cur._prefs._mxPrefsAt) || 0);
     for (const k of SETTINGS_SYNC_KEYS) {
       if (p.settings[k] === undefined) continue;
-      if (k === '_prefs' && typeof p.settings[k] === 'object' && typeof cur[k] === 'object') cur[k] = { ...cur[k], ...p.settings[k] };
+      if (k === '_prefs') cur[k] = mergePrefsByTime(cur[k], p.settings[k]);
+      else if (k === 'theme') { if (incAt >= curAt || !curAt) cur[k] = p.settings[k]; }
       else cur[k] = p.settings[k];
     }
     store.saveSettings(cur);
@@ -145,8 +244,13 @@ function mergePayload(p, items = config().items) {
     const inc = p[k];
     if (inc === undefined) continue;
     if (field === 'vh-prefs') {
-      if (inc && typeof inc === 'object' && !Array.isArray(inc) && cs[field] && typeof cs[field] === 'object') cs[field] = { ...cs[field], ...inc };
-      else cs[field] = inc;
+      cs[field] = mergePrefsByTime(cs[field], inc);
+      // 外观偏好同步落盘到 settings._prefs，接收端刷新页面即恢复字体颜色/主题色等全部设置
+      try {
+        const sv = store.loadSettings() || {};
+        store.saveSettings({ ...sv, _prefs: mergePrefsByTime(sv._prefs, cs[field]) });
+      } catch {}
+      if (!applied.includes('外观设置')) applied.push('外观设置');
     } else if (Array.isArray(inc)) {
       const seen = new Set((cs[field] || []).map(x => String(x.key || x.songmid || x.id || x.name || '')));
       const merged = (cs[field] || []).slice();
@@ -168,7 +272,7 @@ function upsertPeer(c, peer) {
   saveCfg(c);
   return c.peers[i >= 0 ? i : c.peers.length - 1];
 }
-async function pair({ url, code, name, selfUrl, verifyCode }) {
+async function pair({ url, code, name, selfUrl, selfCode, verifyCode }) {
   const base = safeUrl(url);
   const my = identity.read();
   const hello = await httpJson(base + '/api/sync/hello?code=' + encodeURIComponent(code));
@@ -191,7 +295,7 @@ async function pair({ url, code, name, selfUrl, verifyCode }) {
     try {
       await httpJson(base + '/api/sync/peer-add?code=' + encodeURIComponent(code), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ deviceId: my.deviceId, deviceName: my.deviceName, url: safeUrl(selfUrl) })
+        body: JSON.stringify({ deviceId: my.deviceId, deviceName: my.deviceName, url: safeUrl(selfUrl), code: String(selfCode || my.code || '') })
       });
     } catch {}
   }
@@ -202,6 +306,8 @@ async function pair({ url, code, name, selfUrl, verifyCode }) {
 async function syncPeer(deviceId) {
   const c = config(), peer = c.peers.find(x => x.deviceId === deviceId);
   if (!peer) throw new Error('设备未配对');
+  // 被动同步设备（如 iOS）没有可被本机直连的 http 地址，跳过主动请求，由对方定时推送
+  if (!peer.url) return { device: peer.name, skipped: true, reason: '由对方主动同步', items: [], at: new Date().toISOString() };
   const my = identity.read();
   const q = 'code=' + encodeURIComponent(peer.code) + '&deviceId=' + encodeURIComponent(my.deviceId);
   const p1 = await httpJson(peer.url + '/api/sync/payload?' + q);
@@ -225,7 +331,8 @@ async function syncPeer(deviceId) {
 async function syncAll() {
   const c = config(), results = [], errors = [];
   for (const p of c.peers) {
-    try { results.push(await syncPeer(p.deviceId)); } catch (e) { errors.push({ device: p.name, error: e.message }); }
+    if (!p.url) continue; // 被动同步设备（如 iOS）由对方主动连接，本机无需主动发起
+    try { results.push(await syncPeer(p.deviceId)); } catch (e) { errors.push({ device: p.name, deviceId: p.deviceId, error: e.message }); }
   }
   return { results, errors };
 }
